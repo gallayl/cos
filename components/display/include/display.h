@@ -114,6 +114,16 @@ extern "C"
      */
     bool display_draw_text_row(int y, const char *chars, const uint16_t *fg, int count, uint16_t bg);
 
+    /**
+     * @brief Release the retained row sprite used by display_draw_text_row().
+     *
+     * Frees sprite memory when the console is hidden or app-owned. The sprite is
+     * recreated lazily on the next display_draw_text_row() call. No-op when the
+     * low-memory console path is active or no sprite is allocated.
+     * Caller must serialize with display_draw_text_row() and other console render-path users.
+     */
+    void display_release_text_row_sprite(void);
+
     /** Wait for all pending display DMA transfers to complete. */
     void display_wait(void);
 

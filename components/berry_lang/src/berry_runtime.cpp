@@ -781,31 +781,60 @@ int native_fs_list(bvm *vm)
         return push_fs_error(vm, path_error);
     }
 
-    static vfs_dir_entry_t entries[VFS_ENTRIES_MAX];
+    auto *entries = static_cast<vfs_dir_entry_t *>(std::malloc(VFS_ENTRIES_MAX * sizeof(vfs_dir_entry_t)));
+    if (entries == nullptr)
+    {
+        be_newobject(vm, "map");
+        map_set_bool(vm, "ok", false);
+        map_set_string(vm, "error", esp_err_to_name(ESP_ERR_NO_MEM));
+        be_pop(vm, 1);
+        be_return(vm);
+    }
     size_t count = 0;
     const esp_err_t err = vfs_list_dir(resolved, entries, VFS_ENTRIES_MAX, &count);
-    be_newobject(vm, "map");
     if (err != ESP_OK)
     {
+        std::free(entries);
+        be_newobject(vm, "map");
         map_set_bool(vm, "ok", false);
         map_set_string(vm, "error", esp_err_to_name(err));
         be_pop(vm, 1);
         be_return(vm);
     }
 
+    vfs_dir_entry_t *listed = nullptr;
+    if (count > 0)
+    {
+        listed = static_cast<vfs_dir_entry_t *>(std::malloc(count * sizeof(vfs_dir_entry_t)));
+        if (listed == nullptr)
+        {
+            std::free(entries);
+            be_newobject(vm, "map");
+            map_set_bool(vm, "ok", false);
+            map_set_string(vm, "error", esp_err_to_name(ESP_ERR_NO_MEM));
+            be_pop(vm, 1);
+            be_return(vm);
+        }
+        std::memcpy(listed, entries, count * sizeof(vfs_dir_entry_t));
+    }
+    std::free(entries);
+
+    // shortcut: listed leaks if Berry longjmps during construction, freed on normal return only
+    be_newobject(vm, "map");
     map_set_bool(vm, "ok", true);
     be_newobject(vm, "list");
     for (size_t index = 0; index < count; ++index)
     {
         be_newobject(vm, "map");
-        map_set_string(vm, "name", entries[index].name);
-        map_set_number(vm, "size", static_cast<double>(entries[index].size));
-        map_set_bool(vm, "is_dir", entries[index].is_dir);
-        map_set_number(vm, "mtime", static_cast<double>(entries[index].mtime));
-        map_set_number(vm, "ctime", static_cast<double>(entries[index].ctime));
+        map_set_string(vm, "name", listed[index].name);
+        map_set_number(vm, "size", static_cast<double>(listed[index].size));
+        map_set_bool(vm, "is_dir", listed[index].is_dir);
+        map_set_number(vm, "mtime", static_cast<double>(listed[index].mtime));
+        map_set_number(vm, "ctime", static_cast<double>(listed[index].ctime));
         be_data_push(vm, -2);
         be_pop(vm, 1);
     }
+    std::free(listed);
     be_pushstring(vm, "entries");
     be_pushvalue(vm, -2);
     be_data_insert(vm, -4);

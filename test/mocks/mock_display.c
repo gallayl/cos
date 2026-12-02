@@ -186,4 +186,6 @@ void display_draw_text(int x, int y, const char *text, uint16_t fg, uint16_t bg)
     (void)bg;
 }
 
+void display_release_text_row_sprite(void) {}
+
 void display_wait(void) {}

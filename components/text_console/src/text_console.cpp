@@ -466,6 +466,7 @@ extern "C" esp_err_t text_console_set_visible(bool visible)
         s_touch_active = false;
         s_touch_remainder = 0;
         text_buffer_set_scrollback_suspended(&s_buf, true);
+        display_release_text_row_sprite();
     }
     else
     {
@@ -590,6 +591,7 @@ extern "C" esp_err_t text_console_release_scrollback(void)
         return ESP_ERR_TIMEOUT;
     }
     text_buffer_clear_scrollback(&s_buf);
+    display_release_text_row_sprite();
     xSemaphoreGive(s_mutex);
     return ESP_OK;
 }
