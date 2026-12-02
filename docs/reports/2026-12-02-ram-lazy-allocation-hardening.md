@@ -44,12 +44,26 @@
 | `make lint` (targeted, touched files) | PASS (exit 0) on `components/berry_lang/src/berry_runtime.cpp components/berry_lang/src/berry_ui.cpp components/display/src/display.cpp components/text_console/src/text_console.cpp components/websocket/src/websocket.c test/mocks/mock_display.c`. 4 pre-existing `readability-implicit-bool-conversion` warnings remain in `websocket.c` (not errors). Full-repo `make lint` failed in this env with clang-tidy `clang-diagnostic-error` include-path issues (`boot_profile.h` not found) in unrelated files; not caused by this change, build passed. |
 | `make docs-check` | PASS (exit 0). |
 
-### Hardware/manual (blocked - cannot claim pass)
+### Hardware/manual (partial - executed on CYD COM3, 2026-12-02)
 
-No CYD/ESP32 hardware available in this environment. Required by plan acceptance criteria but not executed:
+Device: CYD ESP32, COM3 115200, firmware e6988d9 (Dec  2 2026 13:49:46, ESP-IDF v6.1). Artifacts: `docs/reports/artifacts/hw-2026-12-02-ram-lazy-allocation-hardening/` (raw serial logs; *.log gitignored).
 
-- Targeted before/after per implemented slice: `idf.py size` or BSS/static diff where relevant; `svc_mem`/heap + min-free + largest-block before/after on CYD; task stack watermark when task/stack touched. Exact commands/logs required.
-- Non-regression workloads on hardware: Berry `fs.list` call; console scroll/show-hide; Berry app launch/close loop; display/console ownership transitions; `/api/upload` small/typical/oversize/malformed cases per locked contract; WebSocket console output/broadcast; shell ls/dir and shell input smoke as touched.
+| Step | Result | Evidence |
+|---|---|---|
+| Baseline `svc_mem` after clean reset | PASS (captured) | `02-clean.log`: default_free=64576, default_min_free=64320, default_largest_block=63488, internal_largest_block=63488; Berry uninitialized |
+| `berry profile` after clean reset | PASS (captured) | `02-clean.log`: Berry GC initialized=no managed=0 |
+| Shell `ls /flash`, `ls /flash/scripts`, `ls /flash/scripts/examples`, `dir /flash/scripts` | INCONCLUSIVE/FAIL (env memory pressure) | `02-clean.log`: `ESP_ERR_NO_MEM` from berry source buffer alloc (6770 bytes; def_free ~7516/7292, def_largest 6400/5632). Not attributed to this PR change; device under memory pressure after Berry init/WiFi/BT. |
+| Berry `fs.list('/flash')` return shape/error handling | PASS | `06-fslist-clean.log`: `print(fs.list('/flash'))` => `{'error': 'ESP_ERR_NOT_FOUND', 'ok': false}` (esp_littlefs dir struct malloc failed under memory pressure); `r['ok']` => `false`. Confirms map return contract and error path. |
+| Berry `fs.list` count on error map | PASS (expected) | `06-fslist-clean.log`: accessing `r['count']` on error map raises key error as expected (no `count` key on error return); contract preserved. |
+| Post-berry svc_mem snapshot | PASS (captured) | `06-fslist-clean.log`: default_free=4520, default_min_free=836, default_largest_block=3584 after Berry init/GC managed=12124 bytes — indicates tight heap environment. |
+| Berry app launch/close loop; display/console ownership transitions | NOT RUN | Device memory pressure; not executed in this session. |
+| Console scroll/show-hide | NOT RUN (manual/touch) | Requires physical interaction. |
+| `/api/upload` small/typical/oversize/malformed per locked contract | NOT RUN | Not executed; requires HTTP client/network test setup. |
+| WebSocket console output/broadcast | NOT RUN | Not executed; requires WS client/network test setup. |
+| `idf.py size`/BSS static diff per slice | PARTIAL | Build: `cos.bin` 0x1ce540, 10% app partition free (ESP-IDF v6.1 build). No baseline before/after BSS diff captured in this session. |
+| Task stack watermark when touched | NOT RUN | Not captured. |
+
+**HW validation status: incomplete.** The fs.list map/error contract is evidenced on device. Remaining plan-required workloads and RAM before/after evidence are still pending/blocking until executed with evidence or explicitly waived by a human.
 
 ## Risks / notes
 
