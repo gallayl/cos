@@ -1,7 +1,7 @@
 ﻿# RAM, lazy-load, and dynamic-allocation hardening (v1)
 
 - **Date:** 2026-12-02
-- **Plan item:** [`docs/plan/ready/ram-lazy-allocation-hardening.md`](../plan/ready/ram-lazy-allocation-hardening.md)
+- **Plan item:** [`docs/plan/done/ram-lazy-allocation-hardening.md`](../plan/done/ram-lazy-allocation-hardening.md)
 - **Branch:** `feat/ram-lazy-allocation-hardening`
 - **PR:** https://github.com/gallayl/cos/pull/118 (draft)
 - **Scope:** v1 audit-driven RAM/lazy/dynamic-allocation slices; console cell-grid dynamic allocation deferred/blocked by `low-memory-display-modes` HW validation (PR #113).
