@@ -98,7 +98,22 @@ static void add_client(int fd)
 typedef struct
 {
     uint8_t *payload;
+    size_t refcount;
+} ws_shared_payload_t;
+
+typedef struct
+{
+    ws_shared_payload_t *shared;
 } ws_tx_t;
+
+static void ws_shared_release(ws_shared_payload_t *shared)
+{
+    if (__atomic_sub_fetch(&shared->refcount, 1, __ATOMIC_ACQ_REL) == 0)
+    {
+        free(shared->payload);
+        free(shared);
+    }
+}
 
 static void ws_tx_done(esp_err_t err, int sockfd, void *arg)
 {
@@ -107,8 +122,9 @@ static void ws_tx_done(esp_err_t err, int sockfd, void *arg)
     {
         remove_client(sockfd);
     }
-    free(tx->payload);
+    ws_shared_payload_t *shared = tx->shared;
     free(tx);
+    ws_shared_release(shared);
 }
 
 void websocket_on_session_close(int sockfd)
@@ -156,20 +172,36 @@ esp_err_t websocket_broadcast(const char *msg, size_t len)
     }
     xSemaphoreGive(s_mutex);
 
+    if (count == 0)
+    {
+        return ESP_OK;
+    }
+
+    uint8_t *payload = malloc(len);
+    ws_shared_payload_t *shared = malloc(sizeof(*shared));
+    if (payload == NULL || shared == NULL)
+    {
+        free(payload);
+        free(shared);
+        return ESP_ERR_NO_MEM;
+    }
+    memcpy(payload, msg, len);
+    shared->payload = payload;
+    __atomic_store_n(&shared->refcount, 1, __ATOMIC_RELAXED);
+
     /* Queue onto the HTTP server task. send_frame is not safe from the shell task,
        which is where console output is printed. */
+    esp_err_t result = ESP_OK;
     for (size_t i = 0; i < count; i++)
     {
-        uint8_t *payload = malloc(len);
         ws_tx_t *tx = malloc(sizeof(*tx));
-        if (payload == NULL || tx == NULL)
+        if (tx == NULL)
         {
-            free(payload);
-            free(tx);
-            return ESP_ERR_NO_MEM;
+            result = ESP_ERR_NO_MEM;
+            break;
         }
-        memcpy(payload, msg, len);
-        tx->payload = payload;
+        tx->shared = shared;
+        __atomic_add_fetch(&shared->refcount, 1, __ATOMIC_ACQ_REL);
 
         httpd_ws_frame_t frame = {
             .type = HTTPD_WS_TYPE_TEXT,
@@ -178,13 +210,15 @@ esp_err_t websocket_broadcast(const char *msg, size_t len)
         };
         if (httpd_ws_send_data_async(server, fds[i], &frame, ws_tx_done, tx) != ESP_OK)
         {
-            free(payload);
             free(tx);
+            /* Owner ref keeps shared alive; this only undoes the queued-send ref. */
+            (void)__atomic_sub_fetch(&shared->refcount, 1, __ATOMIC_ACQ_REL);
             remove_client(fds[i]);
         }
     }
 
-    return ESP_OK;
+    ws_shared_release(shared);
+    return result;
 }
 
 static esp_err_t ws_handler(httpd_req_t *req)

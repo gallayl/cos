@@ -375,6 +375,19 @@ extern "C" bool display_draw_text_row(int y, const char *chars, const uint16_t *
 #endif
 }
 
+extern "C" void display_release_text_row_sprite(void)
+{
+#if !defined(CONFIG_COS_DISPLAY_LOW_MEMORY_CONSOLE)
+    if (row_sprite_ready)
+    {
+        row_sprite().deleteSprite();
+        row_sprite_ready = false;
+    }
+#else
+    (void)0;
+#endif
+}
+
 extern "C" void display_wait(void)
 {
     lcd().waitDisplay();

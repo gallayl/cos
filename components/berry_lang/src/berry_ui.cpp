@@ -705,8 +705,11 @@ void berry_ui_end_app(void)
         }
     }
     s_callback_globals.clear();
+    s_callback_globals.shrink_to_fit();
     s_timers.clear();
+    s_timers.shrink_to_fit();
     s_handles.clear();
+    s_handles.shrink_to_fit();
     s_next_callback = 0;
 }
 
