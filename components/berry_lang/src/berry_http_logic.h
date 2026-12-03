@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cstdint>
 #include <cstdio>
 #include <cstring>
 #include <map>
@@ -11,6 +12,58 @@
 
 namespace berry_http_logic
 {
+
+inline constexpr size_t MAX_URL_LEN = 512;
+inline constexpr size_t MAX_HEADER_COUNT = 16;
+inline constexpr size_t MAX_TOTAL_HEADER_BYTES = 4096;
+inline constexpr size_t MAX_BODY_BYTES = 4096;
+inline constexpr size_t MAX_ROUTES = 16;
+inline constexpr uint16_t CORE_HTTP_PORT = 80;
+inline constexpr int DEFAULT_TIMEOUT_MS = 5000;
+inline constexpr size_t R24_HTTPD_STACK_SIZE = 4096;
+inline constexpr size_t R24_DISPATCH_STACK_SIZE = 6144;
+inline constexpr size_t R24_LISTEN_MIN_FREE_8BIT = 40960;
+inline constexpr size_t R24_LISTEN_MIN_LARGEST_8BIT = 32768;
+
+inline bool is_valid_port(int port)
+{
+    return port > 0 && port <= 65535;
+}
+
+inline bool is_core_port_conflict(int port)
+{
+    return is_valid_port(port) && static_cast<uint16_t>(port) == CORE_HTTP_PORT;
+}
+
+inline bool is_url_too_long(size_t len)
+{
+    return len > MAX_URL_LEN;
+}
+
+inline bool is_header_count_exceeded(size_t count)
+{
+    return count >= MAX_HEADER_COUNT;
+}
+
+inline bool is_header_bytes_exceeded(size_t total)
+{
+    return total > MAX_TOTAL_HEADER_BYTES;
+}
+
+inline bool is_body_too_large(size_t len)
+{
+    return len > MAX_BODY_BYTES;
+}
+
+inline bool is_route_limit_exceeded(size_t count)
+{
+    return count >= MAX_ROUTES;
+}
+
+inline bool is_listen_heap_insufficient(size_t free_8bit, size_t largest_8bit)
+{
+    return free_8bit < R24_LISTEN_MIN_FREE_8BIT || largest_8bit < R24_LISTEN_MIN_LARGEST_8BIT;
+}
 
 inline std::string to_lower(std::string s)
 {
