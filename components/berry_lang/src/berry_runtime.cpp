@@ -820,27 +820,30 @@ int native_fs_list(bvm *vm)
     std::free(entries);
 
     // shortcut: listed leaks if Berry longjmps during construction, freed on normal return only
-    be_newobject(vm, "map");
-    map_set_bool(vm, "ok", true);
-    be_newobject(vm, "list");
+    be_newobject(vm, "list"); // [list_inst, list_p]
     for (size_t index = 0; index < count; ++index)
     {
-        be_newobject(vm, "map");
+        be_newobject(vm, "map"); // [list_inst, list_p, entry_inst, entry_p]
         map_set_string(vm, "name", listed[index].name);
         map_set_number(vm, "size", static_cast<double>(listed[index].size));
         map_set_bool(vm, "is_dir", listed[index].is_dir);
         map_set_number(vm, "mtime", static_cast<double>(listed[index].mtime));
         map_set_number(vm, "ctime", static_cast<double>(listed[index].ctime));
-        be_data_push(vm, -2);
-        be_pop(vm, 1);
+        be_data_push(vm, -4); // push entry_p into list_p
+        be_pop(vm, 2);        // pop entry_p, entry_inst
     }
     std::free(listed);
+
+    be_newobject(vm, "map"); // [list_inst, list_p, res_inst, res_p]
+    map_set_bool(vm, "ok", true);
     be_pushstring(vm, "entries");
-    be_pushvalue(vm, -2);
-    be_data_insert(vm, -4);
-    be_pop(vm, 2);
+    be_pushvalue(vm, -4);   // copy list_p
+    be_data_insert(vm, -3); // insert into res_p
+    be_pop(vm, 2);          // pop list_p copy, "entries"
+    be_remove(vm, -4);      // remove list_inst
+    be_remove(vm, -3);      // remove list_p
     map_set_number(vm, "count", static_cast<double>(count));
-    be_pop(vm, 1);
+    be_pop(vm, 1); // pop res_p, return res_inst
     be_return(vm);
 }
 

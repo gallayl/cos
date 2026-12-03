@@ -71,6 +71,7 @@ Device: CYD ESP32, COM3 115200, firmware e6988d9 (Dec  2 2026 13:49:46, ESP-IDF 
 - Row-sprite release is idempotent and guarded by console mutex/screen-visible logic; recreate path is existing lazy-create code. Low-memory console config remains no-op.
 - WebSocket shared payload uses GCC `__atomic` refcount; refcount lifetime spans async send completion. Independent review found no use-after-free/double-release in changed code.
 - No HTTP parser/buffer-size changes; locked upload contract preserved.
+- 2026-12-03 follow-up: additional `fs.list` Berry C-API stack/instance-return fix applied during HW validation (`components/berry_lang/src/berry_runtime.cpp`); `make format-check`/`make test`/`make build` PASS locally. **On-device verification pending** (latest reflashed build not yet validated in this session).
 
 ## Independent review (review-fix loop)
 
