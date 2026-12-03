@@ -1,0 +1,22 @@
+# hw_console_session log
+# time=2026-12-03 17:44:04.100
+# port=COM3 baud=115200
+# commands=3
+
+[2026-12-03 17:44:05.083] TX berry -h
+[2026-12-03 17:44:06.075] RX berry -h
+[2026-12-03 17:44:06.075] RX berry: unknown operation '-h'
+[2026-12-03 17:44:06.075] RX Usage: berry run <path> [args...] | berry eval <source> | berry close | berry app | berry profile | berry http-stack | berry gc | berry gc-step <rate>
+[2026-12-03 17:44:06.075] RX COS/flash> 
+[2026-12-03 17:44:06.075] TX berry -e "import http print('ok')"
+[2026-12-03 17:44:06.955] RX berry -e "import http print('ok')"
+[2026-12-03 17:44:06.955] RX berry: unknown operation '-e'
+[2026-12-03 17:44:06.955] RX Usage: berry run <path> [args...] | berry eval <source> | berry close | berry app | berry profile | berry http-stack | berry gc | berry gc-step <rate>
+[2026-12-03 17:44:06.955] RX COS/flash> 
+[2026-12-03 17:44:06.968] TX berry -c "import http; print('ok')"
+[2026-12-03 17:44:07.854] RX berry -c "import http; print('ok')"
+[2026-12-03 17:44:07.854] RX berry: unknown operation '-c'
+[2026-12-03 17:44:07.854] RX Usage: berry run <path> [args...] | berry eval <source> | berry close | berry app | berry profile | berry http-stack | berry gc | berry gc-step <rate>
+[2026-12-03 17:44:07.854] RX COS/flash> 
+
+# end=2026-12-03 17:44:08.090 status=0

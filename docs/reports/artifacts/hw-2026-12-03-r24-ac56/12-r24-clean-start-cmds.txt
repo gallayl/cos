@@ -1,0 +1,6 @@
+svc_mem
+berry eval "import http,global; global.s=http.create_server(); print('C')"
+berry eval "import http,global; http.get(global.s,'/ping',def(q,r) http.res_json(r,{'ok':1}) end); print('P')"
+berry eval "import http,global; def eh(q,r) http.res_json(r,q.json) end; http.post(global.s,'/echo',eh); print('E')"
+berry eval "import http,global; http.listen(global.s,8081,'0.0.0.0'); print('LISTEN')"
+svc_mem

@@ -1,0 +1,15 @@
+# hw_console_session log
+# time=2026-12-03 17:44:31.049
+# port=COM3 baud=115200
+# commands=2
+
+[2026-12-03 17:44:32.189] TX berry eval "import http; print('HTTP_OK')"
+[2026-12-03 17:44:33.303] RX berry eval "import http; print('HTTP_OK')"
+[2026-12-03 17:44:33.303] RX HTTP_OK
+[2026-12-03 17:44:33.303] RX COS/flash> 
+[2026-12-03 17:44:33.303] TX berry app
+[2026-12-03 17:44:34.323] RX berry app
+[2026-12-03 17:44:34.323] RX none
+[2026-12-03 17:44:34.323] RX COS/flash> 
+
+# end=2026-12-03 17:44:34.561 status=0
