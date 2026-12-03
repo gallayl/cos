@@ -4,6 +4,7 @@
 #include "berry_runtime.h"
 
 #include "esp_err.h"
+#include "esp_heap_caps.h"
 #include "esp_http_server.h"
 #include "esp_log.h"
 
@@ -37,6 +38,9 @@ constexpr int DEFAULT_TIMEOUT_MS = 5000;
 constexpr int MIN_TIMEOUT_MS = 1;
 constexpr int MAX_TIMEOUT_MS = 30000;
 constexpr size_t R24_DISPATCH_STACK_SIZE = 6144;
+constexpr size_t R24_HTTPD_STACK_SIZE = 4096;
+constexpr size_t R24_LISTEN_MIN_FREE_8BIT = 40960;
+constexpr size_t R24_LISTEN_MIN_LARGEST_8BIT = 32768;
 constexpr size_t MAX_URL_LEN = 512;
 constexpr size_t MAX_HEADER_COUNT = 16;
 constexpr size_t MAX_TOTAL_HEADER_BYTES = 4096;
@@ -996,12 +1000,29 @@ int http_listen(bvm *vm)
     if (s->listening || s->hd != nullptr)
         be_raise(vm, "runtime_error", "already listening");
 
+    const size_t free_8bit = heap_caps_get_free_size(MALLOC_CAP_8BIT);
+    const size_t largest_8bit = heap_caps_get_largest_free_block(MALLOC_CAP_8BIT);
+    ESP_LOGI(TAG, "listen preflight: free_8bit=%u largest_8bit=%u min_free=%u min_largest=%u",
+             static_cast<unsigned>(free_8bit), static_cast<unsigned>(largest_8bit),
+             static_cast<unsigned>(R24_LISTEN_MIN_FREE_8BIT), static_cast<unsigned>(R24_LISTEN_MIN_LARGEST_8BIT));
+    if (free_8bit < R24_LISTEN_MIN_FREE_8BIT || largest_8bit < R24_LISTEN_MIN_LARGEST_8BIT)
+    {
+        char msg[128];
+        std::snprintf(msg, sizeof(msg),
+                      "insufficient heap to start server (free_8bit=%u largest_8bit=%u, need free>=%u largest>=%u)",
+                      static_cast<unsigned>(free_8bit), static_cast<unsigned>(largest_8bit),
+                      static_cast<unsigned>(R24_LISTEN_MIN_FREE_8BIT),
+                      static_cast<unsigned>(R24_LISTEN_MIN_LARGEST_8BIT));
+        be_raise(vm, "runtime_error", msg);
+    }
+
     httpd_config_t config = HTTPD_DEFAULT_CONFIG();
     config.server_port = static_cast<uint16_t>(port);
     config.ctrl_port = static_cast<uint16_t>(port + 10000); // avoid clash with core control port
     config.max_uri_handlers = 8;
-    config.stack_size = 6144;
+    config.stack_size = R24_HTTPD_STACK_SIZE;
     config.max_open_sockets = 4;
+    config.backlog_conn = 2;
     config.lru_purge_enable = true;
     config.uri_match_fn = httpd_uri_match_wildcard;
 
@@ -1025,6 +1046,10 @@ int http_listen(bvm *vm)
         s->listening = false;
         be_raise(vm, "runtime_error", "failed to register handlers");
     }
+
+    ESP_LOGI(TAG, "listen started: port=%u free_8bit=%u largest_8bit=%u", static_cast<unsigned>(s->port),
+             static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_8BIT)),
+             static_cast<unsigned>(heap_caps_get_largest_free_block(MALLOC_CAP_8BIT)));
 
     be_pushbool(vm, 1);
     be_return(vm);

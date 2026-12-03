@@ -32,3 +32,7 @@
 ## Recommendation
 
 Treat as **hardware validation: FAIL/BLOCKED** for R24 AC56. Investigate memory footprint/allocation strategy of `@cos/http` (httpd config, stacks, buffers, per-server allocations) and re-run full AC56 on hardware after fix.
+
+## Post-fix follow-up (2026-12-03, not HW-revalidated)
+
+Applied in code on `feat/r24-v1-docs-hardening-tests` (PR #121): reduced R24 httpd task stack `6144->4096`, set `backlog_conn=2`, added listen heap preflight (`free_8bit>=40960`, `largest_8bit>=32768`) with clear error/no partial start, and added preflight/post-start heap logs. Local checks: `make format-check` PASS; `ctest --test-dir test/build --output-on-failure` PASS (34/34); `test_berry_http_logic.exe` PASS (14/14); `python -m unittest discover -s scripts -p "test_*.py"` PASS (3/3). **HW rerun still required** - this note does not change the FAIL/BLOCKED verdict.
