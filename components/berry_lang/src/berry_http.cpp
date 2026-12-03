@@ -34,19 +34,8 @@ namespace
 using namespace berry_http_logic;
 constexpr char TAG[] = "berry_http";
 
-constexpr int DEFAULT_TIMEOUT_MS = 5000;
 constexpr int MIN_TIMEOUT_MS = 1;
 constexpr int MAX_TIMEOUT_MS = 30000;
-constexpr size_t R24_DISPATCH_STACK_SIZE = 6144;
-constexpr size_t R24_HTTPD_STACK_SIZE = 4096;
-constexpr size_t R24_LISTEN_MIN_FREE_8BIT = 40960;
-constexpr size_t R24_LISTEN_MIN_LARGEST_8BIT = 32768;
-constexpr size_t MAX_URL_LEN = 512;
-constexpr size_t MAX_HEADER_COUNT = 16;
-constexpr size_t MAX_TOTAL_HEADER_BYTES = 4096;
-constexpr size_t MAX_BODY_BYTES = 4096;
-constexpr size_t MAX_ROUTES = 16;
-constexpr uint16_t CORE_HTTP_PORT = 80;
 
 struct Route
 {
@@ -177,7 +166,7 @@ bool read_body(httpd_req_t *req, std::string &body, bool &too_large, bool &recv_
     too_large = false;
     recv_err = false;
     const size_t remain = req->content_len;
-    if (remain > MAX_BODY_BYTES)
+    if (is_body_too_large(static_cast<size_t>(remain)))
     {
         too_large = true;
         return false;
@@ -245,7 +234,7 @@ void collect_req_headers(httpd_req_t *req, std::map<std::string, std::string> &o
         size_t len = httpd_req_get_hdr_value_len(req, n);
         if (len == 0)
             continue;
-        if (out.size() >= MAX_HEADER_COUNT)
+        if (is_header_count_exceeded(out.size()))
         {
             too_many = true;
             return;
@@ -256,7 +245,7 @@ void collect_req_headers(httpd_req_t *req, std::map<std::string, std::string> &o
             continue;
         val.resize(std::strlen(val.c_str()));
         total += std::strlen(n) + val.size() + 4;
-        if (total > MAX_TOTAL_HEADER_BYTES)
+        if (is_header_bytes_exceeded(total))
         {
             too_large = true;
             return;
@@ -707,7 +696,7 @@ esp_err_t generic_handler(httpd_req_t *req)
     if (s == nullptr || !is_alive(s))
         return httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "Server unavailable");
 
-    if (std::strlen(req->uri) > MAX_URL_LEN)
+    if (is_url_too_long(std::strlen(req->uri)))
     {
         return send_resp(req, 414, {{"Content-Type", "application/json"}}, "{\"error\":\"URI too long\"}",
                          req->method == HTTP_HEAD);
@@ -782,7 +771,7 @@ esp_err_t generic_handler(httpd_req_t *req)
     }
     else if (req->content_len > 0)
     {
-        if (req->content_len > MAX_BODY_BYTES)
+        if (is_body_too_large(static_cast<size_t>(req->content_len)))
         {
             drain_body(req, MAX_BODY_BYTES + 512);
             return send_resp(req, 413, {{"Content-Type", "application/json"}}, "{\"error\":\"Payload Too Large\"}",
@@ -987,9 +976,9 @@ int http_listen(bvm *vm)
         const char *h = be_tostring(vm, 3);
         host = h ? h : "0.0.0.0";
     }
-    if (port <= 0 || port > 65535)
+    if (!is_valid_port(port))
         be_raise(vm, "value_error", "invalid port");
-    if (static_cast<uint16_t>(port) == CORE_HTTP_PORT)
+    if (is_core_port_conflict(port))
         be_raise(vm, "value_error", "port conflicts with core server");
     if (host != "0.0.0.0" && host != "127.0.0.1")
     {
@@ -1005,7 +994,7 @@ int http_listen(bvm *vm)
     ESP_LOGI(TAG, "listen preflight: free_8bit=%u largest_8bit=%u min_free=%u min_largest=%u",
              static_cast<unsigned>(free_8bit), static_cast<unsigned>(largest_8bit),
              static_cast<unsigned>(R24_LISTEN_MIN_FREE_8BIT), static_cast<unsigned>(R24_LISTEN_MIN_LARGEST_8BIT));
-    if (free_8bit < R24_LISTEN_MIN_FREE_8BIT || largest_8bit < R24_LISTEN_MIN_LARGEST_8BIT)
+    if (is_listen_heap_insufficient(free_8bit, largest_8bit))
     {
         char msg[128];
         std::snprintf(msg, sizeof(msg),
@@ -1120,7 +1109,7 @@ int http_add_route(bvm *vm, const char *kind)
     if (s->in_flight || s->dispatch_running)
         be_raise(vm, "runtime_error", "cannot modify routes during request dispatch");
     // count non-removed routes (all in vector are active)
-    if (s->routes.size() >= MAX_ROUTES)
+    if (is_route_limit_exceeded(s->routes.size()))
         be_raise(vm, "runtime_error", "route limit exceeded");
 
     int cb = -1;

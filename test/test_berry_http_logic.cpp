@@ -7,6 +7,14 @@
 #include <vector>
 
 using berry_http_logic::allow_header_for;
+using berry_http_logic::is_body_too_large;
+using berry_http_logic::is_core_port_conflict;
+using berry_http_logic::is_header_bytes_exceeded;
+using berry_http_logic::is_header_count_exceeded;
+using berry_http_logic::is_listen_heap_insufficient;
+using berry_http_logic::is_route_limit_exceeded;
+using berry_http_logic::is_url_too_long;
+using berry_http_logic::is_valid_port;
 using berry_http_logic::match_route_pattern;
 using berry_http_logic::match_use_prefix;
 using berry_http_logic::parse_path_query;
@@ -137,6 +145,63 @@ static void test_match_route_pattern_rejects_empty_param_name(void)
     TEST_ASSERT_FALSE(match_route_pattern("/chat/:", "/chat/main", params));
 }
 
+static void test_port_validation_and_core_conflict(void)
+{
+    TEST_ASSERT_FALSE(is_valid_port(0));
+    TEST_ASSERT_FALSE(is_valid_port(-1));
+    TEST_ASSERT_FALSE(is_valid_port(65536));
+    TEST_ASSERT_TRUE(is_valid_port(1));
+    TEST_ASSERT_TRUE(is_valid_port(80));
+    TEST_ASSERT_TRUE(is_valid_port(65535));
+
+    TEST_ASSERT_TRUE(is_core_port_conflict(80));
+    TEST_ASSERT_FALSE(is_core_port_conflict(8080));
+    TEST_ASSERT_FALSE(is_core_port_conflict(0));
+}
+
+static void test_request_limit_predicates_match_contract(void)
+{
+    TEST_ASSERT_FALSE(is_url_too_long(berry_http_logic::MAX_URL_LEN));
+    TEST_ASSERT_TRUE(is_url_too_long(berry_http_logic::MAX_URL_LEN + 1));
+
+    TEST_ASSERT_FALSE(is_header_count_exceeded(berry_http_logic::MAX_HEADER_COUNT - 1));
+    TEST_ASSERT_TRUE(is_header_count_exceeded(berry_http_logic::MAX_HEADER_COUNT));
+
+    TEST_ASSERT_FALSE(is_header_bytes_exceeded(berry_http_logic::MAX_TOTAL_HEADER_BYTES));
+    TEST_ASSERT_TRUE(is_header_bytes_exceeded(berry_http_logic::MAX_TOTAL_HEADER_BYTES + 1));
+
+    TEST_ASSERT_FALSE(is_body_too_large(berry_http_logic::MAX_BODY_BYTES));
+    TEST_ASSERT_TRUE(is_body_too_large(berry_http_logic::MAX_BODY_BYTES + 1));
+
+    TEST_ASSERT_FALSE(is_route_limit_exceeded(berry_http_logic::MAX_ROUTES - 1));
+    TEST_ASSERT_TRUE(is_route_limit_exceeded(berry_http_logic::MAX_ROUTES));
+}
+
+static void test_listen_heap_preflight_predicate(void)
+{
+    TEST_ASSERT_FALSE(is_listen_heap_insufficient(berry_http_logic::R24_LISTEN_MIN_FREE_8BIT,
+                                                  berry_http_logic::R24_LISTEN_MIN_LARGEST_8BIT));
+    TEST_ASSERT_TRUE(is_listen_heap_insufficient(berry_http_logic::R24_LISTEN_MIN_FREE_8BIT - 1,
+                                                 berry_http_logic::R24_LISTEN_MIN_LARGEST_8BIT));
+    TEST_ASSERT_TRUE(is_listen_heap_insufficient(berry_http_logic::R24_LISTEN_MIN_FREE_8BIT,
+                                                 berry_http_logic::R24_LISTEN_MIN_LARGEST_8BIT - 1));
+}
+
+static void test_r24_contract_constants(void)
+{
+    TEST_ASSERT_EQUAL_UINT32(512, static_cast<unsigned>(berry_http_logic::MAX_URL_LEN));
+    TEST_ASSERT_EQUAL_UINT32(16, static_cast<unsigned>(berry_http_logic::MAX_HEADER_COUNT));
+    TEST_ASSERT_EQUAL_UINT32(4096, static_cast<unsigned>(berry_http_logic::MAX_TOTAL_HEADER_BYTES));
+    TEST_ASSERT_EQUAL_UINT32(4096, static_cast<unsigned>(berry_http_logic::MAX_BODY_BYTES));
+    TEST_ASSERT_EQUAL_UINT32(16, static_cast<unsigned>(berry_http_logic::MAX_ROUTES));
+    TEST_ASSERT_EQUAL_UINT32(80, static_cast<unsigned>(berry_http_logic::CORE_HTTP_PORT));
+    TEST_ASSERT_EQUAL_INT(5000, berry_http_logic::DEFAULT_TIMEOUT_MS);
+    TEST_ASSERT_EQUAL_UINT32(4096, static_cast<unsigned>(berry_http_logic::R24_HTTPD_STACK_SIZE));
+    TEST_ASSERT_EQUAL_UINT32(6144, static_cast<unsigned>(berry_http_logic::R24_DISPATCH_STACK_SIZE));
+    TEST_ASSERT_EQUAL_UINT32(40960, static_cast<unsigned>(berry_http_logic::R24_LISTEN_MIN_FREE_8BIT));
+    TEST_ASSERT_EQUAL_UINT32(32768, static_cast<unsigned>(berry_http_logic::R24_LISTEN_MIN_LARGEST_8BIT));
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -154,5 +219,9 @@ int main(void)
     RUN_TEST(test_parse_query_map_handles_flags_empty_values_and_empty_keys);
     RUN_TEST(test_url_decode_preserves_truncated_percent_escape);
     RUN_TEST(test_match_route_pattern_rejects_empty_param_name);
+    RUN_TEST(test_port_validation_and_core_conflict);
+    RUN_TEST(test_request_limit_predicates_match_contract);
+    RUN_TEST(test_listen_heap_preflight_predicate);
+    RUN_TEST(test_r24_contract_constants);
     return UNITY_END();
 }
