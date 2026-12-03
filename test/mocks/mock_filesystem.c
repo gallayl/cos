@@ -442,6 +442,30 @@ bool vfs_is_directory(const char *path)
     return path_in_list((const char(*)[VFS_PATH_MAX])s_directories, s_dir_count, path);
 }
 
+esp_err_t vfs_stat(const char *path, bool *is_dir, size_t *size)
+{
+    if (path == NULL || is_dir == NULL || size == NULL)
+    {
+        return ESP_ERR_INVALID_ARG;
+    }
+    *is_dir = false;
+    *size = 0;
+    if (vfs_is_directory(path))
+    {
+        *is_dir = true;
+        return ESP_OK;
+    }
+    for (int i = 0; i < s_file_count; i++)
+    {
+        if (strcmp(s_files[i], path) == 0)
+        {
+            *size = s_file_lengths[i];
+            return ESP_OK;
+        }
+    }
+    return ESP_ERR_NOT_FOUND;
+}
+
 __attribute__((weak)) bool vfs_is_virtual_path(const char *path)
 {
     if (path == NULL || path[0] != '/')
