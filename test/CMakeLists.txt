@@ -13,6 +13,73 @@ FetchContent_MakeAvailable(unity)
 
 set(COMPONENT_DIR ${CMAKE_CURRENT_SOURCE_DIR}/..)
 
+# --- Berry VM for host tests (pinned, real VM) ---
+set(BERRY_REVISION "65fce31732a9bdb91cb42cfc86e2b40f16c57514")
+set(COS_BERRY_SOURCE_DIR "${CMAKE_CURRENT_BINARY_DIR}/berry-source")
+if(NOT EXISTS "${COS_BERRY_SOURCE_DIR}/src/berry.h")
+    execute_process(
+        COMMAND git clone https://github.com/berry-lang/berry.git "${COS_BERRY_SOURCE_DIR}"
+        RESULT_VARIABLE BERRY_CLONE_RESULT
+        ERROR_VARIABLE BERRY_CLONE_ERROR
+    )
+    if(NOT BERRY_CLONE_RESULT EQUAL 0)
+        message(FATAL_ERROR "Failed to fetch Berry source: ${BERRY_CLONE_ERROR}")
+    endif()
+endif()
+execute_process(
+    COMMAND git -C "${COS_BERRY_SOURCE_DIR}" checkout --detach "${BERRY_REVISION}"
+    RESULT_VARIABLE BERRY_CHECKOUT_RESULT
+    ERROR_VARIABLE BERRY_CHECKOUT_ERROR
+)
+if(NOT BERRY_CHECKOUT_RESULT EQUAL 0)
+    message(FATAL_ERROR "Failed to check out Berry ${BERRY_REVISION}: ${BERRY_CHECKOUT_ERROR}")
+endif()
+# COS patch: avoid strict-aliasing UB/error in pinned upstream be_byteslib.c (m_getfloat).
+set(_cos_be_byteslib "${COS_BERRY_SOURCE_DIR}/src/be_byteslib.c")
+if(EXISTS "${_cos_be_byteslib}")
+    file(READ "${_cos_be_byteslib}" _cos_be_byteslib_content)
+    string(REPLACE "            ret_f = *(float*) &ret_i;"
+                   "            union { uint32_t u; float f; } _cos_u; _cos_u.u = (uint32_t)ret_i; ret_f = _cos_u.f;"
+                   _cos_be_byteslib_patched "${_cos_be_byteslib_content}")
+    if(NOT _cos_be_byteslib_patched STREQUAL _cos_be_byteslib_content)
+        file(WRITE "${_cos_be_byteslib}" "${_cos_be_byteslib_patched}")
+    endif()
+endif()
+find_package(Python3 COMPONENTS Interpreter REQUIRED)
+set(BERRY_GENERATE_DIR "${COS_BERRY_SOURCE_DIR}/generate")
+file(MAKE_DIRECTORY "${BERRY_GENERATE_DIR}")
+execute_process(
+    COMMAND "${Python3_EXECUTABLE}" "${COS_BERRY_SOURCE_DIR}/tools/coc/coc"
+        -o "${BERRY_GENERATE_DIR}"
+        "${COS_BERRY_SOURCE_DIR}/src"
+        "${COS_BERRY_SOURCE_DIR}/default"
+        -c "${COMPONENT_DIR}/components/berry_lang/src/berry_conf.h"
+    WORKING_DIRECTORY "${COS_BERRY_SOURCE_DIR}"
+    RESULT_VARIABLE BERRY_COC_RESULT
+    ERROR_VARIABLE BERRY_COC_ERROR
+)
+if(NOT BERRY_COC_RESULT EQUAL 0)
+    message(FATAL_ERROR "Failed to generate Berry constant tables: ${BERRY_COC_ERROR}")
+endif()
+file(GLOB BERRY_CORE_SOURCES "${COS_BERRY_SOURCE_DIR}/src/*.c")
+add_library(berry_vm STATIC
+    ${BERRY_CORE_SOURCES}
+    ${COMPONENT_DIR}/components/berry_lang/src/be_port.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/mocks/berry_host_stubs.c
+)
+target_include_directories(berry_vm PUBLIC
+    ${COMPONENT_DIR}/components/berry_lang/src
+    ${COS_BERRY_SOURCE_DIR}/src
+    ${COS_BERRY_SOURCE_DIR}/default
+    ${COS_BERRY_SOURCE_DIR}/generate
+)
+target_compile_definitions(berry_vm PUBLIC BE_TEST_HOST=1)
+if(MSVC)
+    target_compile_options(berry_vm PRIVATE /wd4244 /wd4267)
+else()
+    target_compile_options(berry_vm PRIVATE -ffunction-sections -fdata-sections -Wno-unused-function)
+endif()
+
 add_library(mock_esp STATIC
     mocks/mock_nvs.c
     mocks/mock_display.c
@@ -645,3 +712,33 @@ target_include_directories(test_berry_http_logic PRIVATE
 )
 target_link_libraries(test_berry_http_logic PRIVATE unity)
 add_test(NAME test_berry_http_logic COMMAND test_berry_http_logic)
+
+# --- Test: berry_vm_basic (smoke test for host Berry VM harness) ---
+add_executable(test_berry_vm_basic
+    test_berry_vm_basic.cpp
+    berry_test_modtab.c
+)
+target_link_libraries(test_berry_vm_basic PRIVATE unity berry_vm)
+if(NOT MSVC)
+    target_link_options(test_berry_vm_basic PRIVATE -Wl,--gc-sections)
+endif()
+add_test(NAME test_berry_vm_basic COMMAND test_berry_vm_basic)
+
+# --- Test: berry_fs (L1 host regression for Berry fs native bindings, real VM) ---
+add_executable(test_berry_fs
+    test_berry_fs.cpp
+    berry_test_fs_modtab.c
+    ${COMPONENT_DIR}/components/berry_lang/src/berry_fs.cpp
+)
+target_include_directories(test_berry_fs PRIVATE
+    mocks
+    ${COMPONENT_DIR}/components/berry_lang/src
+    ${COMPONENT_DIR}/components/berry_lang/include
+    ${COMPONENT_DIR}/components/filesystem/include
+    ${COMPONENT_DIR}/components/shell/include
+)
+target_link_libraries(test_berry_fs PRIVATE unity berry_vm mock_esp vfs_path)
+if(NOT MSVC)
+    target_link_options(test_berry_fs PRIVATE -Wl,--gc-sections)
+endif()
+add_test(NAME test_berry_fs COMMAND test_berry_fs)

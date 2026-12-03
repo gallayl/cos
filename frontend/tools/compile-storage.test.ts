@@ -52,6 +52,7 @@ describe('storage TypeScript scripts', () => {
       'scripts/ls',
       'scripts/mem',
       'scripts/memory',
+      'scripts/mkdir',
       'scripts/nslookup',
       'scripts/ping',
       'scripts/pipe_stdin',
