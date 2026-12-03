@@ -1,0 +1,3 @@
+berry eval "s=http.create_server();print('S')"
+berry eval "http.get(s,'/ping',def(r,q,n) q.send('pong') end);print('R')"
+berry eval "print(http.listen(s,8081))"
