@@ -105,6 +105,36 @@ static void test_reason_phrase_known_and_default(void)
     TEST_ASSERT_EQUAL_STRING("Status", reason_phrase(418));
 }
 
+static void test_parse_path_query_rejects_null(void)
+{
+    std::string path = "keep";
+    std::string query = "keep";
+    TEST_ASSERT_FALSE(parse_path_query(nullptr, path, query));
+}
+
+static void test_parse_query_map_handles_flags_empty_values_and_empty_keys(void)
+{
+    std::map<std::string, std::string> out;
+    parse_query_map("a=1&flag&empty=&=ignored", out);
+    TEST_ASSERT_EQUAL_UINT32(3, static_cast<unsigned>(out.size()));
+    TEST_ASSERT_EQUAL_STRING("1", out["a"].c_str());
+    TEST_ASSERT_EQUAL_STRING("", out["flag"].c_str());
+    TEST_ASSERT_EQUAL_STRING("", out["empty"].c_str());
+    TEST_ASSERT_TRUE(out.find("") == out.end());
+}
+
+static void test_url_decode_preserves_truncated_percent_escape(void)
+{
+    TEST_ASSERT_EQUAL_STRING("%2", url_decode("%2", true).c_str());
+    TEST_ASSERT_EQUAL_STRING("ok%z", url_decode("ok%z", true).c_str());
+}
+
+static void test_match_route_pattern_rejects_empty_param_name(void)
+{
+    std::map<std::string, std::string> params;
+    TEST_ASSERT_FALSE(match_route_pattern("/chat/:", "/chat/main", params));
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -118,5 +148,9 @@ int main(void)
     RUN_TEST(test_allow_header_for_uses_canonical_order);
     RUN_TEST(test_split_and_lower_helpers);
     RUN_TEST(test_reason_phrase_known_and_default);
+    RUN_TEST(test_parse_path_query_rejects_null);
+    RUN_TEST(test_parse_query_map_handles_flags_empty_values_and_empty_keys);
+    RUN_TEST(test_url_decode_preserves_truncated_percent_escape);
+    RUN_TEST(test_match_route_pattern_rejects_empty_param_name);
     return UNITY_END();
 }
