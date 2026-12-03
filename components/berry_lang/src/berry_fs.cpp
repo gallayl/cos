@@ -2,7 +2,7 @@ extern "C"
 {
 #include "esp_err.h"
 #include "filesystem.h"
-#include "shell.h"
+    const char *shell_get_cwd(void);
 }
 
 #include "berry_internal.h"
