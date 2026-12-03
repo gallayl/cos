@@ -1,0 +1,7 @@
+berry eval "http.close(s);print('CLOSED')"
+mem
+wifi ap stop
+mem
+berry gc
+mem
+wifi status

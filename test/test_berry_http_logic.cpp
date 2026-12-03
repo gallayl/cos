@@ -101,6 +101,8 @@ static void test_reason_phrase_known_and_default(void)
 {
     TEST_ASSERT_EQUAL_STRING("OK", reason_phrase(200));
     TEST_ASSERT_EQUAL_STRING("Not Found", reason_phrase(404));
+    TEST_ASSERT_EQUAL_STRING("Payload Too Large", reason_phrase(413));
+    TEST_ASSERT_EQUAL_STRING("URI Too Long", reason_phrase(414));
     TEST_ASSERT_EQUAL_STRING("Gateway Timeout", reason_phrase(504));
     TEST_ASSERT_EQUAL_STRING("Status", reason_phrase(418));
 }

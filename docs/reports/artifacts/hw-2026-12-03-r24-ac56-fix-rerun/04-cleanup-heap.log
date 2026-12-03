@@ -1,0 +1,21 @@
+# hw_console_session log
+# time=2026-12-03 21:01:51.684
+# port=COM3 baud=115200
+# commands=7
+
+[2026-12-03 21:01:52.661] TX berry eval "http.close(s);print('CLOSED')"
+[2026-12-03 21:01:53.527] RX berry eval "http.close(s);print('CLOSED')"
+[2026-12-03 21:01:53.527] TX mem
+[2026-12-03 21:01:54.379] INFO (no output within idle=800ms/timeout=20.0s)
+[2026-12-03 21:01:54.379] TX wifi ap stop
+[2026-12-03 21:01:55.229] INFO (no output within idle=800ms/timeout=20.0s)
+[2026-12-03 21:01:55.229] TX mem
+[2026-12-03 21:01:56.079] INFO (no output within idle=800ms/timeout=20.0s)
+[2026-12-03 21:01:56.079] TX berry gc
+[2026-12-03 21:01:56.930] INFO (no output within idle=800ms/timeout=20.0s)
+[2026-12-03 21:01:56.930] TX mem
+[2026-12-03 21:01:57.797] INFO (no output within idle=800ms/timeout=20.0s)
+[2026-12-03 21:01:57.797] TX wifi status
+[2026-12-03 21:01:58.646] INFO (no output within idle=800ms/timeout=20.0s)
+
+# end=2026-12-03 21:01:58.898 status=0

@@ -1,0 +1,20 @@
+# hw_console_session log
+# time=2026-12-03 17:43:04.202
+# port=COM3 baud=115200
+# commands=1
+
+[2026-12-03 17:43:05.182] TX wifi status
+[2026-12-03 17:43:06.080] RX wifi status
+[2026-12-03 17:43:06.080] RX Service: started
+[2026-12-03 17:43:06.080] RX User enabled (persisted): yes
+[2026-12-03 17:43:06.080] RX Boot profile: allowed
+[2026-12-03 17:43:06.080] RX Effective: enabled
+[2026-12-03 17:43:06.080] RX Mode:    AP+STA
+[2026-12-03 17:43:06.080] RX AP IP:   192.168.4.1
+[2026-12-03 17:43:06.080] RX STA:     mordor
+[2026-12-03 17:43:06.080] RX STA IP:  192.168.0.187
+[2026-12-03 17:43:06.080] RX Signal:  -71 dBm (Not good)
+[2026-12-03 17:43:06.080] RX MAC:     34:5F:45:AA:CF:40
+[2026-12-03 17:43:06.080] RX COS/flash> 
+
+# end=2026-12-03 17:43:06.332 status=0

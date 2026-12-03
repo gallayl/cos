@@ -1,0 +1,3 @@
+berry -h
+berry -e "import http print('ok')"
+berry -c "import http; print('ok')"

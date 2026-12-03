@@ -1,0 +1,21 @@
+# hw_console_session log
+# time=2026-12-03 17:46:20.542
+# port=COM3 baud=115200
+# commands=3
+
+[2026-12-03 17:46:21.911] TX berry eval "import http,global; http.get(global.s,'/ping',def(q,r) http.res_json(r,{'ok':1}) end); print('P')"
+[2026-12-03 17:46:23.273] RX berry eval "import http,global; http.get(global.s,'/ping',def(q,r) http.res_json(r,{'ok':1}) end); print('P')"
+[2026-12-03 17:46:23.273] RX P
+[2026-12-03 17:46:23.273] RX COS/flash> 
+[2026-12-03 17:46:23.273] TX berry eval "import http,global; def eh(q,r) http.res_json(r,q.json) end; http.post(global.s,'/echo',eh); print('E')"
+[2026-12-03 17:46:24.636] RX berry eval "import http,global; def eh(q,r) http.res_json(r,q.json) end; http.post(global.s,'/echo',eh); print('E')"
+[2026-12-03 17:46:24.636] RX E
+[2026-12-03 17:46:24.636] RX COS/flash> 
+[2026-12-03 17:46:24.649] TX berry eval "import http; var s2=http.create_server(); try http.listen(s2,80); print('M') except .. print('COLL') end; http.close(s2)"
+[2026-12-03 17:46:26.031] RX berry eval "import http; var s2=http.create_server(); try http.listen(s2,80); print('M') except .. print('COLL') end; http.clos
+[2026-12-03 17:46:26.031] RX COLL
+[2026-12-03 17:46:26.031] RX E (221333) berry: shell: module 'http' has no member 'clos'
+[2026-12-03 17:46:26.031] RX berry: execution failed (ESP_FAIL)
+[2026-12-03 17:46:26.031] RX COS/flash> 
+
+# end=2026-12-03 17:46:26.268 status=0

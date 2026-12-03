@@ -1,0 +1,59 @@
+# hw_console_session log
+# time=2026-12-03 17:47:47.279
+# port=COM3 baud=115200
+# commands=2
+
+[2026-12-03 17:47:48.405] TX berry eval "import http,global; http.close(global.s); print('CLOSED')"
+[2026-12-03 17:47:49.627] RX berry eval "import http,global; http.close(global.s); print('CLOSED')"
+[2026-12-03 17:47:49.627] RX CLOSED
+[2026-12-03 17:47:49.627] RX COS/flash> 
+[2026-12-03 17:47:49.627] TX svc_mem
+[2026-12-03 17:47:50.879] RX svc_mem
+[2026-12-03 17:47:50.879] RX svc_mem (service memory/budget snapshot, on-demand)
+[2026-12-03 17:47:50.879] RX Units: bytes unless noted. n/a/unknown/unsupported values are reported explicitly.
+[2026-12-03 17:47:50.879] RX 
+[2026-12-03 17:47:50.879] RX [system_heap] System heap
+[2026-12-03 17:47:50.879] RX   default_free: 6556 bytes
+[2026-12-03 17:47:50.879] RX   default_min_free: 356 bytes
+[2026-12-03 17:47:50.879] RX   default_largest_block: 2432 bytes
+[2026-12-03 17:47:50.879] RX   internal_free: 6556 bytes
+[2026-12-03 17:47:50.879] RX   internal_min_free: 356 bytes
+[2026-12-03 17:47:50.879] RX   internal_largest_block: 2432 bytes
+[2026-12-03 17:47:50.879] RX 
+[2026-12-03 17:47:50.879] RX [berry_runtime] Berry runtime (state=running)
+[2026-12-03 17:47:50.879] RX   initialized: true
+[2026-12-03 17:47:50.879] RX   gc_managed: 11980 bytes
+[2026-12-03 17:47:50.879] RX   gc_step_rate: 200
+[2026-12-03 17:47:50.879] RX   heap_free: 6556 bytes
+[2026-12-03 17:47:50.879] RX   heap_min_free: 356 bytes
+[2026-12-03 17:47:50.879] RX   heap_largest_block: 2432 bytes
+[2026-12-03 17:47:50.879] RX   internal_free: 39812 bytes
+[2026-12-03 17:47:50.879] RX   internal_min_free: 33580 bytes
+[2026-12-03 17:47:50.879] RX   internal_largest_block: 32768 bytes
+[2026-12-03 17:47:50.879] RX 
+[2026-12-03 17:47:50.879] RX [network_http] Network/HTTP worker (state=idle)
+[2026-12-03 17:47:50.879] RX   worker_stack_cfg: 6144 bytes
+[2026-12-03 17:47:50.879] RX   worker_stack_hwm: n/a (no sample yet)
+[2026-12-03 17:47:50.879] RX   worker_stack_unit: 1 bytes/unit
+[2026-12-03 17:47:50.879] RX   worker_hwm_available: false
+[2026-12-03 17:47:50.879] RX   notes: bounded body/buffer limits per network.h (e.g. NETWORK_HTTP_BODY_MAX=2048)
+[2026-12-03 17:47:50.879] RX 
+[2026-12-03 17:47:50.879] RX [wifi] Wi-Fi (state=connected)
+[2026-12-03 17:47:50.879] RX   metrics: n/a (no cheap per-subsystem heap counters exposed; ESP-IDF reclaimability limited)
+[2026-12-03 17:47:50.879] RX 
+[2026-12-03 17:47:50.879] RX [bluetooth] Bluetooth (state=running)
+[2026-12-03 17:47:50.879] RX   metrics: n/a (no cheap scan/buffer/task counters exposed)
+[2026-12-03 17:47:50.879] RX 
+[2026-12-03 17:47:50.879] RX [text_console] Text console (state=unknown)
+[2026-12-03 17:47:50.879] RX   cols: unknown (not exposed)
+[2026-12-03 17:47:50.879] RX   rows: unknown (not exposed)
+[2026-12-03 17:47:50.879] RX   font_size: unknown (not exposed)
+[2026-12-03 17:47:50.879] RX   notes: task stack/HWM and buffer capacities not exposed as cheap accessors; semantics follow text_console lifecycle plan
+[2026-12-03 17:47:50.879] RX 
+[2026-12-03 17:47:50.879] RX [shell_input] Shell input (state=ready)
+[2026-12-03 17:47:50.879] RX   metrics: n/a (stack/HWM and input buffer/queue sizes not exposed as cheap accessors)
+[2026-12-03 17:47:50.879] RX 
+[2026-12-03 17:47:50.879] RX Limitations: on-demand snapshot only; point-in-time values; ESP-IDF resources may be non-reclaimable.
+[2026-12-03 17:47:50.879] RX COS/flash> 
+
+# end=2026-12-03 17:47:51.132 status=0

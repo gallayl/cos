@@ -1,0 +1,60 @@
+# hw_console_session log
+# time=2026-12-03 21:00:36.236
+# port=COM3 baud=115200
+# commands=6
+
+[2026-12-03 21:00:37.213] TX mem
+[2026-12-03 21:00:38.218] RX mem
+[2026-12-03 21:00:38.218] RX Free heap:      14252 bytes
+[2026-12-03 21:00:38.218] RX Min free heap:  4656 bytes
+[2026-12-03 21:00:38.218] RX Total heap:     219760 bytes
+[2026-12-03 21:00:38.218] RX Max alloc:      7680 bytes
+[2026-12-03 21:00:38.218] RX Internal free:  14252 bytes
+[2026-12-03 21:00:38.218] RX Internal min:   4656 bytes
+[2026-12-03 21:00:38.218] RX Internal total: 219760 bytes
+[2026-12-03 21:00:38.218] RX Internal max:   7680 bytes
+[2026-12-03 21:00:38.218] RX COS/flash> 
+[2026-12-03 21:00:38.218] TX berry gc
+[2026-12-03 21:00:39.206] RX berry gc
+[2026-12-03 21:00:39.206] RX Berry GC: before=11411 after=8636 reclaimed=2775 bytes
+[2026-12-03 21:00:39.206] RX Berry memory profile (R2/R5/R8)
+[2026-12-03 21:00:39.206] RX   Default heap:  free=15696 min=4656 total=219760 largest=8192
+[2026-12-03 21:00:39.206] RX   Internal heap: free=15696 min=4656 total=219760 largest=8192
+[2026-12-03 21:00:39.206] RX   Berry GC:      initialized=yes managed=8636 bytes step_rate=200
+[2026-12-03 21:00:39.206] RX   Heap snapshot: free=15696 min=4656 largest=8192 internal_free=48952 internal_min=37880 internal_largest=32768
+[2026-12-03 21:00:39.206] RX   Async:         timers=0 microtasks=0
+[2026-12-03 21:00:39.206] RX   HTTP worker:   not started (cfg=6144 unit=1)
+[2026-12-03 21:00:39.206] RX COS/flash> 
+[2026-12-03 21:00:39.206] TX mem
+[2026-12-03 21:00:40.212] RX mem
+[2026-12-03 21:00:40.212] RX Free heap:      12540 bytes
+[2026-12-03 21:00:40.212] RX Min free heap:  4656 bytes
+[2026-12-03 21:00:40.212] RX Total heap:     219760 bytes
+[2026-12-03 21:00:40.212] RX Max alloc:      6656 bytes
+[2026-12-03 21:00:40.212] RX Internal free:  12540 bytes
+[2026-12-03 21:00:40.212] RX Internal min:   4656 bytes
+[2026-12-03 21:00:40.212] RX Internal total: 219760 bytes
+[2026-12-03 21:00:40.212] RX Internal max:   6656 bytes
+[2026-12-03 21:00:40.212] RX COS/flash> 
+[2026-12-03 21:00:40.212] TX berry eval "import http; print('HTTP_OK')"
+[2026-12-03 21:00:41.094] RX berry eval "import http; print('HTTP_OK')"
+[2026-12-03 21:00:41.094] RX HTTP_OK
+[2026-12-03 21:00:41.094] RX COS/flash> 
+[2026-12-03 21:00:41.094] TX berry eval "var s = http.create_server(); http.get(s, '/ping', def(req,res,next) res.send('pong') end); var ok = http.listen(s, 8081); print('LISTEN=' + str(ok))"
+[2026-12-03 21:00:42.145] RX berry eval "var s = http.create_server(); http.get(s, '/ping', def(req,res,next) res.send('pong') end); var ok = http.listen(s,
+[2026-12-03 21:00:42.145] RX E (39973) berry: shell: shell:1: unexpected symbol near 'EOS'
+[2026-12-03 21:00:42.145] RX berry: execution failed (ESP_FAIL)
+[2026-12-03 21:00:42.145] RX COS/flash> 
+[2026-12-03 21:00:42.145] TX mem
+[2026-12-03 21:00:43.167] RX mem
+[2026-12-03 21:00:43.167] RX Free heap:      10912 bytes
+[2026-12-03 21:00:43.167] RX Min free heap:  4656 bytes
+[2026-12-03 21:00:43.167] RX Total heap:     219760 bytes
+[2026-12-03 21:00:43.167] RX Max alloc:      7680 bytes
+[2026-12-03 21:00:43.167] RX Internal free:  10912 bytes
+[2026-12-03 21:00:43.167] RX Internal min:   4656 bytes
+[2026-12-03 21:00:43.167] RX Internal total: 219760 bytes
+[2026-12-03 21:00:43.167] RX Internal max:   7680 bytes
+[2026-12-03 21:00:43.167] RX COS/flash> 
+
+# end=2026-12-03 21:00:43.402 status=0

@@ -1,0 +1,6 @@
+mem
+berry gc
+mem
+berry eval "import http; print('HTTP_OK')"
+berry eval "var s = http.create_server(); http.get(s, '/ping', def(req,res,next) res.send('pong') end); var ok = http.listen(s, 8081); print('LISTEN=' + str(ok))"
+mem
