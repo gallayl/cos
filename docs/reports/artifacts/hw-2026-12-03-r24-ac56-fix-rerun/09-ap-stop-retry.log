@@ -1,0 +1,39 @@
+# hw_console_session log
+# time=2026-12-03 21:04:48.208
+# port=COM3 baud=115200
+# commands=5
+
+[2026-12-03 21:04:49.336] TX wifi ap stop
+[2026-12-03 21:04:50.451] RX wifi ap stop
+[2026-12-03 21:04:50.451] RX Usage: wifi [status | start | stop | connect <ssid> [pw] | disconnect | scan | restart]
+[2026-12-03 21:04:50.451] RX COS/flash> 
+[2026-12-03 21:04:50.451] TX berry gc
+[2026-12-03 21:04:51.674] RX berry gc
+[2026-12-03 21:04:51.674] RX Berry GC: before=10033 after=10033 reclaimed=0 bytes
+[2026-12-03 21:04:51.674] RX Berry memory profile (R2/R5/R8)
+[2026-12-03 21:04:51.674] RX   Default heap:  free=14212 min=1076 total=219760 largest=8192
+[2026-12-03 21:04:51.674] RX   Internal heap: free=14212 min=1076 total=219760 largest=8192
+[2026-12-03 21:04:51.674] RX   Berry GC:      initialized=yes managed=10033 bytes step_rate=200
+[2026-12-03 21:04:51.674] RX   Heap snapshot: free=14212 min=1076 largest=8192 internal_free=47468 internal_min=34300 internal_largest=32768
+[2026-12-03 21:04:51.674] RX   Async:         timers=0 microtasks=0
+[2026-12-03 21:04:51.674] RX   HTTP worker:   not started (cfg=6144 unit=1)
+[2026-12-03 21:04:51.674] RX COS/flash> 
+[2026-12-03 21:04:51.687] TX wifi status
+[2026-12-03 21:04:52.820] RX wifi status
+[2026-12-03 21:04:52.820] RX Service: started
+[2026-12-03 21:04:52.820] RX User enabled (persisted): yes
+[2026-12-03 21:04:52.820] RX Boot profile: allowed
+[2026-12-03 21:04:52.820] RX Effective: enabled
+[2026-12-03 21:04:52.820] RX Mode:    AP+STA
+[2026-12-03 21:04:52.820] RX AP IP:   192.168.4.1
+[2026-12-03 21:04:52.820] RX STA:     mordor
+[2026-12-03 21:04:52.820] RX STA IP:  192.168.0.187
+[2026-12-03 21:04:52.820] RX Signal:  -71 dBm (Not good)
+[2026-12-03 21:04:52.820] RX MAC:     34:5F:45:AA:CF:40
+[2026-12-03 21:04:52.820] RX COS/flash> 
+[2026-12-03 21:04:52.820] TX berry eval "import http; print(http.listen(s,8081))"
+[2026-12-03 21:04:53.839] RX berry eval "import http; print(http.listen(s,8081))"
+[2026-12-03 21:04:53.848] TX berry gc
+[2026-12-03 21:04:54.860] INFO (no output within idle=1000ms/timeout=20.0s)
+
+# end=2026-12-03 21:04:55.095 status=0

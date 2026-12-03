@@ -1,0 +1,63 @@
+# hw_console_session log
+# time=2026-12-03 21:02:51.495
+# port=COM3 baud=115200
+# commands=8
+
+[2026-12-03 21:02:52.478] TX mem
+[2026-12-03 21:02:53.406] RX mem
+[2026-12-03 21:02:53.406] RX Free heap:      19060 bytes
+[2026-12-03 21:02:53.406] RX Min free heap:  14332 bytes
+[2026-12-03 21:02:53.406] RX Total heap:     219760 bytes
+[2026-12-03 21:02:53.406] RX Max alloc:      13824 bytes
+[2026-12-03 21:02:53.406] RX Internal free:  19060 bytes
+[2026-12-03 21:02:53.406] RX Internal min:   14332 bytes
+[2026-12-03 21:02:53.406] RX Internal total: 219760 bytes
+[2026-12-03 21:02:53.406] RX Internal max:   13824 bytes
+[2026-12-03 21:02:53.406] RX COS/flash> 
+[2026-12-03 21:02:53.406] TX wifi status
+[2026-12-03 21:02:54.287] RX wifi status
+[2026-12-03 21:02:54.287] RX Service: started
+[2026-12-03 21:02:54.287] RX User enabled (persisted): yes
+[2026-12-03 21:02:54.287] RX Boot profile: allowed
+[2026-12-03 21:02:54.287] RX Effective: enabled
+[2026-12-03 21:02:54.287] RX Mode:    AP+STA
+[2026-12-03 21:02:54.287] RX AP IP:   192.168.4.1
+[2026-12-03 21:02:54.287] RX STA:     mordor
+[2026-12-03 21:02:54.287] RX STA IP:  (not connected)
+[2026-12-03 21:02:54.287] RX MAC:     34:5F:45:AA:CF:40
+[2026-12-03 21:02:54.287] RX COS/flash> 
+[2026-12-03 21:02:54.300] TX berry eval "import http; print('OK')"
+[2026-12-03 21:02:55.185] RX berry eval "import http; print('OK')"
+[2026-12-03 21:02:55.185] RX OK
+[2026-12-03 21:02:55.185] RX COS/flash> 
+[2026-12-03 21:02:55.185] TX berry eval "s=http.create_server();print('S')"
+[2026-12-03 21:02:56.067] RX berry eval "s=http.create_server();print('S')"
+[2026-12-03 21:02:56.067] RX S
+[2026-12-03 21:02:56.067] RX COS/flash> 
+[2026-12-03 21:02:56.067] TX berry eval "http.get(s,'/ping',def(r,q,n) q.send('pong') end);print('P')"
+[2026-12-03 21:02:56.949] RX berry eval "http.get(s,'/ping',def(r,q,n) q.send('pong') end);print('P')"
+[2026-12-03 21:02:56.949] RX P
+[2026-12-03 21:02:56.949] RX COS/flash> 
+[2026-12-03 21:02:56.949] TX berry eval "http.post(s,'/echo',def(r,q,n) q.json(r.json) end);print('E')"
+[2026-12-03 21:02:57.831] RX berry eval "http.post(s,'/echo',def(r,q,n) q.json(r.json) end);print('E')"
+[2026-12-03 21:02:57.831] RX E
+[2026-12-03 21:02:57.831] RX COS/flash> 
+[2026-12-03 21:02:57.831] TX berry eval "print(http.listen(s,8081))"
+[2026-12-03 21:02:58.881] RX berry eval "print(http.listen(s,8081))"
+[2026-12-03 21:02:58.881] RX E (31793) berry: shell: insufficient heap to start server (free_8bit=1608 largest_8bit=576, need free>=40960 largest>=32768)
+[2026-12-03 21:02:58.881] RX berry: execution failed (ESP_FAIL)
+[2026-12-03 21:02:58.881] RX COS/flash> W (31923) BT_APPL: gattc_conn_cb: if=3 st=0 id=3 rsn=0x100
+[2026-12-03 21:02:58.881] RX E (31953) BT_OSI: malloc failed (caller=0x40106895 size=536)
+[2026-12-03 21:02:58.881] RX E (31953) BT_OSI: heap info: free=2360, largest_block=368
+[2026-12-03 21:02:58.881] RX W (31963) BT_BTC: btc_transfer_context No memory
+[2026-12-03 21:02:58.881] RX 
+[2026-12-03 21:02:58.881] RX E (31963) BT_BTC: btc_gattc_cback transfer failed
+[2026-12-03 21:02:58.881] RX 
+[2026-12-03 21:02:58.881] TX mem
+[2026-12-03 21:02:59.856] RX mem
+[2026-12-03 21:02:59.856] RX W (32843) berry: Source buffer alloc failed (1062 bytes): def_free=3012 def_largest=576 int_largest=32768 after stat
+[2026-12-03 21:02:59.856] RX W (32923) berry: Could not allocate Berry source buffer (1062 bytes); free=3012, largest=576, internal_largest=32768
+[2026-12-03 21:02:59.856] RX mem: ESP_ERR_NO_MEM
+[2026-12-03 21:02:59.856] RX COS/flash> 
+
+# end=2026-12-03 21:03:00.108 status=0

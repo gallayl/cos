@@ -1,0 +1,20 @@
+# hw_console_session log
+# time=2026-12-03 21:01:20.613
+# port=COM3 baud=115200
+# commands=3
+
+[2026-12-03 21:01:21.597] TX berry eval "s=http.create_server();print('S')"
+[2026-12-03 21:01:22.557] RX berry eval "s=http.create_server();print('S')"
+[2026-12-03 21:01:22.557] RX S
+[2026-12-03 21:01:22.557] RX COS/flash> 
+[2026-12-03 21:01:22.557] TX berry eval "http.get(s,'/ping',def(r,q,n) q.send('pong') end);print('R')"
+[2026-12-03 21:01:23.517] RX berry eval "http.get(s,'/ping',def(r,q,n) q.send('pong') end);print('R')"
+[2026-12-03 21:01:23.517] RX R
+[2026-12-03 21:01:23.517] RX COS/flash> 
+[2026-12-03 21:01:23.517] TX berry eval "print(http.listen(s,8081))"
+[2026-12-03 21:01:24.398] RX berry eval "print(http.listen(s,8081))"
+[2026-12-03 21:01:24.398] RX E (82303) berry: shell: insufficient heap to start server (free_8bit=13476 largest_8bit=7168, need free>=40960 largest>=32768)
+[2026-12-03 21:01:24.398] RX berry: execution failed (ESP_FAIL)
+[2026-12-03 21:01:24.398] RX COS/flash> 
+
+# end=2026-12-03 21:01:24.649 status=0
