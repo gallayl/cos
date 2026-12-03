@@ -62,19 +62,6 @@ int s_script_depth = 0;
 char s_app_script[VFS_PATH_MAX];
 bool s_app_script_set = false;
 
-const char *current_script_path()
-{
-    if (s_script_depth > 0)
-    {
-        return s_script_paths[s_script_depth - 1];
-    }
-    if (s_app_script_set)
-    {
-        return s_app_script;
-    }
-    return nullptr;
-}
-
 void retain_app_script_path()
 {
     const char *path = current_script_path();
@@ -692,6 +679,20 @@ static bntvmodobj_t const kConsoleAttrs[] = {
     be_native_module_function("stdin", native_console_stdin),
 };
 } // namespace
+
+const char *current_script_path()
+{
+    if (s_script_depth > 0)
+    {
+        return s_script_paths[s_script_depth - 1];
+    }
+    if (s_app_script_set)
+    {
+        return s_app_script;
+    }
+    return nullptr;
+}
+
 // NOLINTNEXTLINE(readability-identifier-naming) - Berry native module symbol required by runtime/module table
 extern "C" const bntvmodule_t be_native_module_console = {
     "console",
