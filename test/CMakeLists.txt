@@ -637,3 +637,11 @@ target_include_directories(test_shell_services PRIVATE
 )
 target_link_libraries(test_shell_services PRIVATE unity shell_logic service_diagnostics_logic mock_esp)
 add_test(NAME test_shell_services COMMAND test_shell_services)
+
+# --- Test: berry_http_logic (R24 host-testable routing/parsing helpers) ---
+add_executable(test_berry_http_logic test_berry_http_logic.cpp)
+target_include_directories(test_berry_http_logic PRIVATE
+    ${COMPONENT_DIR}/components/berry_lang/src
+)
+target_link_libraries(test_berry_http_logic PRIVATE unity)
+add_test(NAME test_berry_http_logic COMMAND test_berry_http_logic)

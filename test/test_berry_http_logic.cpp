@@ -1,0 +1,122 @@
+﻿#include "unity.h"
+
+#include "berry_http_logic.h"
+
+#include <map>
+#include <string>
+#include <vector>
+
+using berry_http_logic::allow_header_for;
+using berry_http_logic::match_route_pattern;
+using berry_http_logic::match_use_prefix;
+using berry_http_logic::parse_path_query;
+using berry_http_logic::parse_query_map;
+using berry_http_logic::reason_phrase;
+using berry_http_logic::split_segments;
+using berry_http_logic::to_lower;
+using berry_http_logic::url_decode;
+
+void setUp(void) {}
+void tearDown(void) {}
+
+static void test_parse_path_query_splits_path_and_query(void)
+{
+    std::string path;
+    std::string query;
+    TEST_ASSERT_TRUE(parse_path_query("/chat/send?room=a&x=1", path, query));
+    TEST_ASSERT_EQUAL_STRING("/chat/send", path.c_str());
+    TEST_ASSERT_EQUAL_STRING("room=a&x=1", query.c_str());
+}
+
+static void test_parse_path_query_defaults_empty_path_to_root(void)
+{
+    std::string path;
+    std::string query;
+    TEST_ASSERT_TRUE(parse_path_query("", path, query));
+    TEST_ASSERT_EQUAL_STRING("/", path.c_str());
+    TEST_ASSERT_EQUAL_STRING("", query.c_str());
+}
+
+static void test_parse_query_map_decodes_and_keeps_first_value(void)
+{
+    std::map<std::string, std::string> out;
+    parse_query_map("a=1&b=hello+world&b=second&c=%2Ftmp", out);
+    TEST_ASSERT_EQUAL_UINT32(3, static_cast<unsigned>(out.size()));
+    TEST_ASSERT_EQUAL_STRING("1", out["a"].c_str());
+    TEST_ASSERT_EQUAL_STRING("hello world", out["b"].c_str());
+    TEST_ASSERT_EQUAL_STRING("/tmp", out["c"].c_str());
+}
+
+static void test_url_decode_decodes_percent_and_plus(void)
+{
+    TEST_ASSERT_EQUAL_STRING("hello world", url_decode("hello+world", true).c_str());
+    TEST_ASSERT_EQUAL_STRING("hello+world", url_decode("hello+world", false).c_str());
+    TEST_ASSERT_EQUAL_STRING("/a b", url_decode("%2Fa+b", true).c_str());
+    TEST_ASSERT_EQUAL_STRING("%zz", url_decode("%zz", true).c_str());
+}
+
+static void test_match_route_pattern_extracts_params(void)
+{
+    std::map<std::string, std::string> params;
+    TEST_ASSERT_TRUE(match_route_pattern("/chat/:room/msg/:id", "/chat/main/msg/42", params));
+    TEST_ASSERT_EQUAL_UINT32(2, static_cast<unsigned>(params.size()));
+    TEST_ASSERT_EQUAL_STRING("main", params["room"].c_str());
+    TEST_ASSERT_EQUAL_STRING("42", params["id"].c_str());
+}
+
+static void test_match_route_pattern_rejects_segment_mismatch(void)
+{
+    std::map<std::string, std::string> params;
+    TEST_ASSERT_FALSE(match_route_pattern("/chat/:room", "/chat/main/extra", params));
+    TEST_ASSERT_FALSE(match_route_pattern("/chat/:room", "/other/main", params));
+}
+
+static void test_match_use_prefix_matches_root_and_param_prefix(void)
+{
+    TEST_ASSERT_TRUE(match_use_prefix("/", "/anything/here"));
+    TEST_ASSERT_TRUE(match_use_prefix("/api", "/api"));
+    TEST_ASSERT_TRUE(match_use_prefix("/api", "/api/users/1"));
+    TEST_ASSERT_TRUE(match_use_prefix("/api/:v", "/api/v1/users"));
+    TEST_ASSERT_FALSE(match_use_prefix("/api", "/apix"));
+    TEST_ASSERT_FALSE(match_use_prefix("/api/users", "/api"));
+}
+
+static void test_allow_header_for_uses_canonical_order(void)
+{
+    std::vector<std::string> methods = {"DELETE", "GET", "POST", "OPTIONS"};
+    TEST_ASSERT_EQUAL_STRING("GET, POST, DELETE, OPTIONS", allow_header_for(methods).c_str());
+}
+
+static void test_split_and_lower_helpers(void)
+{
+    auto segs = split_segments("/a//b/c/");
+    TEST_ASSERT_EQUAL_UINT32(3, static_cast<unsigned>(segs.size()));
+    TEST_ASSERT_EQUAL_STRING("a", segs[0].c_str());
+    TEST_ASSERT_EQUAL_STRING("b", segs[1].c_str());
+    TEST_ASSERT_EQUAL_STRING("c", segs[2].c_str());
+    TEST_ASSERT_EQUAL_STRING("content-type", to_lower("Content-Type").c_str());
+}
+
+static void test_reason_phrase_known_and_default(void)
+{
+    TEST_ASSERT_EQUAL_STRING("OK", reason_phrase(200));
+    TEST_ASSERT_EQUAL_STRING("Not Found", reason_phrase(404));
+    TEST_ASSERT_EQUAL_STRING("Gateway Timeout", reason_phrase(504));
+    TEST_ASSERT_EQUAL_STRING("Status", reason_phrase(418));
+}
+
+int main(void)
+{
+    UNITY_BEGIN();
+    RUN_TEST(test_parse_path_query_splits_path_and_query);
+    RUN_TEST(test_parse_path_query_defaults_empty_path_to_root);
+    RUN_TEST(test_parse_query_map_decodes_and_keeps_first_value);
+    RUN_TEST(test_url_decode_decodes_percent_and_plus);
+    RUN_TEST(test_match_route_pattern_extracts_params);
+    RUN_TEST(test_match_route_pattern_rejects_segment_mismatch);
+    RUN_TEST(test_match_use_prefix_matches_root_and_param_prefix);
+    RUN_TEST(test_allow_header_for_uses_canonical_order);
+    RUN_TEST(test_split_and_lower_helpers);
+    RUN_TEST(test_reason_phrase_known_and_default);
+    return UNITY_END();
+}
