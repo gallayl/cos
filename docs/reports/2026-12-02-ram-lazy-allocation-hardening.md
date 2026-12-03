@@ -53,8 +53,7 @@ Device: CYD ESP32, COM3 115200, firmware e6988d9 (Dec  2 2026 13:49:46, ESP-IDF 
 | Baseline `svc_mem` after clean reset | PASS (captured) | `02-clean.log`: default_free=64576, default_min_free=64320, default_largest_block=63488, internal_largest_block=63488; Berry uninitialized |
 | `berry profile` after clean reset | PASS (captured) | `02-clean.log`: Berry GC initialized=no managed=0 |
 | Shell `ls /flash`, `ls /flash/scripts`, `ls /flash/scripts/examples`, `dir /flash/scripts` | INCONCLUSIVE/FAIL (env memory pressure) | `02-clean.log`: `ESP_ERR_NO_MEM` from berry source buffer alloc (6770 bytes; def_free ~7516/7292, def_largest 6400/5632). Not attributed to this PR change; device under memory pressure after Berry init/WiFi/BT. |
-| Berry `fs.list('/flash')` return shape/error handling | PASS | `06-fslist-clean.log`: `print(fs.list('/flash'))` => `{'error': 'ESP_ERR_NOT_FOUND', 'ok': false}` (esp_littlefs dir struct malloc failed under memory pressure); `r['ok']` => `false`. Confirms map return contract and error path. |
-| Berry `fs.list` count on error map | PASS (expected) | `06-fslist-clean.log`: accessing `r['count']` on error map raises key error as expected (no `count` key on error return); contract preserved. |
+| Berry `fs.list` success/error contract | PASS | `33-verify-fix7.log` (COM3, bcf1872+fix, low-memory-offline): success returns `instance`, `{"count":1,"ok":true,"entries":[{"size":16,"mtime":0,"name":".cos_path","is_dir":false,"ctime":0}]}`, `r['ok']==true`, `r['count']==1`, `size(r['entries'])==1`; error `fs.list('/flash/nope')` returns `{"error":"ESP_ERR_NOT_FOUND","ok":false}`. Earlier error-path evidence: `06-fslist-clean.log`. |
 | Post-berry svc_mem snapshot | PASS (captured) | `06-fslist-clean.log`: default_free=4520, default_min_free=836, default_largest_block=3584 after Berry init/GC managed=12124 bytes — indicates tight heap environment. |
 | Berry app launch/close loop; display/console ownership transitions | NOT RUN | Device memory pressure; not executed in this session. |
 | Console scroll/show-hide | NOT RUN (manual/touch) | Requires physical interaction. |
@@ -63,7 +62,7 @@ Device: CYD ESP32, COM3 115200, firmware e6988d9 (Dec  2 2026 13:49:46, ESP-IDF 
 | `idf.py size`/BSS static diff per slice | PARTIAL | Build: `cos.bin` 0x1ce540, 10% app partition free (ESP-IDF v6.1 build). No baseline before/after BSS diff captured in this session. |
 | Task stack watermark when touched | NOT RUN | Not captured. |
 
-**HW validation status: incomplete.** The fs.list map/error contract is evidenced on device. Remaining plan-required workloads and RAM before/after evidence are still pending/blocking until executed with evidence or explicitly waived by a human.
+**HW validation status: incomplete.** `fs.list` success/error contract is verified on device (`33-verify-fix7.log`, bcf1872+fix). Remaining plan-required workloads and RAM before/after evidence are still pending/blocking until executed with evidence or explicitly waived by a human.
 
 ## Risks / notes
 
