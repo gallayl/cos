@@ -62,3 +62,9 @@ The web IDE editor shell contains large UI components with multiple responsibili
 - 2026-12-03: Created from code audit findings; needs clarification/approval before implementation.
 - 2026-12-04 (clarify-feature, user): recorded decisions (R25 slice, extract pure logic/services first, all four smoke flows mandatory, tests in same item). Spec drafted with Ready-contract fields.
 - 2026-12-04 (clarify-feature, user): explicit approval recorded; moved to `docs/plan/ready/frontend-editor-file-tree-decomposition.md` (pre-approved for implementation/PR flow; merge remains human).
+
+- 2026-12-04 (implementation, branch `feat/frontend-editor-file-tree-decomposition`, base `origin/main@a141c2e`): extracted Berry dependency-scan/compile-write workflow from `frontend/src/editor/editor-app.tsx` into `frontend/src/editor/berry-compile-workflow.ts` (pure/async helpers with injected deps). `EditorApp` now wires device/cache/auth deps; behavior unchanged. Added unit tests `frontend/src/editor/berry-compile-workflow.test.ts` (outdated dep detection/recursive scan/skip unreadable dep, compile-write success/failure/non-TS path).
+  - Validation (exact): `cd frontend && yarn format:check` PASS; `yarn lint` PASS; `yarn test` PASS (20 files, 153 tests); `yarn build` PASS (tsc+vite).
+  - Mandatory smoke flows (open/save, rename/move/delete, compile/preview, diagnostics/notifications): not manually browser-smoked in this run (no device/browser session attached); covered indirectly by existing automated tests + unchanged UI wiring/build. Manual browser smoke remains recommended on hardware/device before merge confidence.
+  - Independent review (`reviewer` subagent, session `ses_dbede3c4effe4BYZneP11lHXhP`): 2 actionable test-coverage findings (missing-`.be` case; read/write error parity branches) fixed; re-review found no remaining actionable findings. No production code changes after review.
+  - PR/CI: pending.
