@@ -1,7 +1,7 @@
 # R12 — Milestone 4 hardware validation (touch/network)
 
 - **ID:** r12-milestone4-hardware-validation
-- **Status:** needs-clarification
+- **Status:** needs-clarification (blocked by prerequisite: hardware unavailable; no unanswered user questions)
 - **Created:** 2026-11-15
 - **Source/links:** [`plan/consolidated-improvement-plan.md`](../consolidated-improvement-plan.md) (R12, P1, pending hardware), [`history/2026-10-improvements.md`](../../history/2026-10-improvements.md) Milestone 4, [`reports/2026-11-08-r9-hardware-validation-guide.md`](../../reports/2026-11-08-r9-hardware-validation-guide.md) (related network validation context)
 - **Approval:** pending (ready/pre-approved asked after feature specification; clarification decisions recorded 2026-11-20)

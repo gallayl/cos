@@ -1,7 +1,7 @@
 # R13 follow-ups — Resource lifecycle guarantees and memory-conscious diagnostics
 
 - **ID:** r13-followups-resource-lifecycle-diagnostics
-- **Status:** needs-clarification
+- **Status:** needs-clarification (blocked by prerequisite: concrete motivation/evidence required before scoping; no unanswered user questions)
 - **Created:** 2026-11-15
 - **Source/links:** [`plan/consolidated-improvement-plan.md`](../consolidated-improvement-plan.md) (R13-FU1, R13-FU2, optional TS contract), [`history/2026-11-04-after-ts-optimizations.md`](../../history/2026-11-04-after-ts-optimizations.md), [`reports/2026-11-09-r13-hardware-validation-guide.md`](../../reports/2026-11-09-r13-hardware-validation-guide.md)
 - **Approval:** pending (clarification decisions recorded 2026-11-20; no implementation approval)

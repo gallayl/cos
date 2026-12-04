@@ -1,7 +1,7 @@
 # R5-FU1 — Stdio/heap corruption investigation (`LoadStoreError` in logging path)
 
 - **ID:** r5-fu1-stdio-heap-corruption
-- **Status:** needs-clarification
+- **Status:** needs-clarification (blocked by prerequisite: no reliable repro/stress context; no unanswered user questions)
 - **Created:** 2026-11-15
 - **Source/links:** [`plan/consolidated-improvement-plan.md`](../consolidated-improvement-plan.md) (R5 follow-ups, critical), [`reports/2026-11-08-r5-hardware-results-partial.md`](../../reports/2026-11-08-r5-hardware-results-partial.md), [`history/2026-11-02-memory-consumption-improvements.md`](../../history/2026-11-02-memory-consumption-improvements.md)
 - **Approval:** pending (no implementation approval recorded; clarification decisions recorded 2026-11-20)

@@ -19,7 +19,7 @@ For a concrete, evidence-based breakdown of **host unit-test misses** and **inte
 ## Triage status / related queue items
 
 - **This is an idea/inventory, not a needs-clarification or ready plan item.** Triage it into small queue items before implementation.
-- **Candidate R25 slices created from 2026-12-03 audit:** [shell-script-responsibility-split](../plan/needs-clarification/shell-script-responsibility-split.md), [frontend-editor-file-tree-decomposition](../plan/needs-clarification/frontend-editor-file-tree-decomposition.md), [bluetooth-module-state-decomposition](../plan/needs-clarification/bluetooth-module-state-decomposition.md). They remain needs-clarification until scoped/approved.
+- **Candidate R25 slices created from 2026-12-03 audit:** [shell-script-responsibility-split](../plan/ready/shell-script-responsibility-split.md) (ready, 2026-12-04), [frontend-editor-file-tree-decomposition](../plan/ready/frontend-editor-file-tree-decomposition.md) (ready, 2026-12-04), [bluetooth-module-state-decomposition](../plan/needs-clarification/bluetooth-module-state-decomposition.md) (needs-clarification, blocked by BT-touch trigger). Remaining items stay needs-clarification until scoped/approved.
 - **Related existing plans:** [unit-test-coverage-and-integration-rebalance](../plan/2026-11-14-unit-test-coverage-and-integration-rebalance.md), [unblock-shell-fs-pipeline](../plan/2026-11-14-unblock-shell-fs-pipeline.md).
 
 ## Notable large / complex hotspots
