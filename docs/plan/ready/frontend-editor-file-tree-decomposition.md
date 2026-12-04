@@ -1,51 +1,64 @@
 # Frontend editor and file-tree decomposition
 
 - **ID:** frontend-editor-file-tree-decomposition
-- **Status:** needs-clarification
+- **Status:** ready (approved)
 - **Created:** 2026-12-03
-- **Source/links:** Code audit (2026-12-03, ponytail-audit) findings on `frontend/src/editor/editor-app.tsx` and `frontend/src/editor/file-tree-view.tsx`; candidate R25 slice (R25 is an idea/inventory, not a ready plan): [R25 refactoring and testability](../../ideas/2026-11-10-refactoring-and-testability.md). Related: `frontend/src/editor/editor-app.tsx`, `frontend/src/editor/file-tree-view.tsx`, `frontend/src/editor/file-cache.ts`, `frontend/src/editor/file-tree.ts`.
-- **Approval:** pending (specify and approve before implementation)
+- **Updated:** 2026-12-04
+- **Source/links:** Code audit (2026-12-03, ponytail-audit) findings on `frontend/src/editor/editor-app.tsx` and `frontend/src/editor/file-tree-view.tsx`; R25 slice (R25 is an idea/inventory, not a ready plan): [R25 refactoring and testability](../../ideas/2026-11-10-refactoring-and-testability.md). Related: `frontend/src/editor/editor-app.tsx`, `frontend/src/editor/file-tree-view.tsx`, `frontend/src/editor/file-cache.ts`, `frontend/src/editor/file-tree.ts`.
+- **Approval:** approved by user (2026-12-04, clarify-feature session) after specification; pre-approved for implementation/PR flow (merge remains human).
 
 ## Summary
 The web IDE editor shell contains large UI components with multiple responsibilities. `EditorApp` mixes document lifecycle, device file open/save, compile/diagnostics, import/type registration, notifications, and layout. `FileTreeView` mixes remote tree loading, DnD, context menu/actions, file CRUD, workspace TS registration, and UI state. This makes behavior changes risky and hard to test.
 
+## Decisions (recorded 2026-12-04, clarify-feature, user)
+- **Triage:** **R25 slice** (Recommended). Track as R25 refactoring/testability idea/inventory slice; R25 itself not a ready plan.
+- **First safe slice:** **Extract pure logic/services first** (Recommended). Move pure/async logic out of large render closures/components before any larger UI split; do not split both components in one PR as the first slice.
+- **Mandatory smoke checks (all required for this slice):** Open/save, Rename/move/delete, Compile/preview, Diagnostics/notifications.
+- **Tests timing:** **As part of the same item** (Recommended). Add/update tests alongside extraction/split.
+
 ## Scope
-- Decompose `EditorApp` and `FileTreeView` into smaller focused modules/components/hooks/services with clear boundaries.
-- Preserve existing user-visible IDE behavior (open/edit/save/compile/preview, file tree operations, diagnostics, notifications) unless explicitly approved.
-- Improve testability by moving pure/async logic out of large render closures where practical.
+- First slice only: extract pure logic/services/helpers from `frontend/src/editor/editor-app.tsx` and/or `frontend/src/editor/file-tree-view.tsx` into focused modules with clear boundaries, keeping UI behavior equivalent.
+- Preserve existing user-visible IDE behavior for open/edit/save, file tree CRUD/move, compile/preview, and diagnostics/notifications unless explicitly approved.
+- Add/update tests in the same item for extracted logic and critical affected flows.
 
 ## Non-goals
 - New IDE features, visual redesign, or editor workflow changes.
 - Large state-management framework introduction.
 - Backend/firmware API changes unless a separately approved bug requires them.
+- Splitting both components fully in one PR as the initial slice; further splits can be follow-up items.
 
 ## Acceptance criteria
-- [ ] `EditorApp` and `FileTreeView` responsibilities are split into focused units; UI behavior remains equivalent for covered flows.
-- [ ] Existing frontend tests pass; add/update tests for extracted logic or critical UI flows affected by the split.
-- [ ] Frontend checks pass: `yarn format:check`, `yarn lint`, `yarn test`, `yarn build` in `frontend/`.
-- [ ] Any intentional behavior changes are explicitly documented and approved.
+- [ ] Pure/async logic/services are extracted from `EditorApp` and/or `FileTreeView` into focused units; render components become thinner without behavior change.
+- [ ] Existing frontend tests pass; tests added/updated in same item for extracted logic/critical affected flows.
+- [ ] Mandatory smoke flows pass (automated where covered; manual browser smoke only if needed): open/save, rename/move/delete, compile/preview, diagnostics/notifications.
+- [ ] Frontend checks pass in `frontend/`: `yarn format:check`, `yarn lint`, `yarn test`, `yarn build`.
+- [ ] Any intentional behavior change is explicitly documented and approved (none expected).
 
 ## Validation plan
-- Automated: from `frontend/`, run `yarn format:check`, `yarn lint`, `yarn test`, `yarn build` per AGENTS.
-- Hardware/manual: optional manual smoke in browser against a device for file open/save/tree operations if behavior is touched; not required for pure refactor if covered by automated tests.
+- Automated (required): from `frontend/`, run `yarn format:check`, `yarn lint`, `yarn test`, `yarn build` (per `AGENTS.md`; report exact outcomes).
+- Manual (optional, only if automated coverage is insufficient for touched flow): browser smoke against a device for open/save, rename/move/delete, compile/preview, diagnostics/notifications; record evidence or state not run.
 
 ## Expected areas/files
-- `frontend/src/editor/editor-app.tsx`, `frontend/src/editor/file-tree-view.tsx`, `frontend/src/editor/file-tree.ts`, `frontend/src/editor/file-cache.ts`, `frontend/src/editor/*`, related tests under `frontend/src/editor/` or `frontend/src/ide/`.
+- `frontend/src/editor/editor-app.tsx`
+- `frontend/src/editor/file-tree-view.tsx`
+- `frontend/src/editor/file-tree.ts`, `frontend/src/editor/file-cache.ts` (as needed by extraction)
+- New/updated focused modules under `frontend/src/editor/` (only as needed; keep small/concrete)
+- Related tests under `frontend/src/editor/` and/or `frontend/src/ide/`
 
 ## Dependencies / prerequisites
-- **No hard external blocker.** Can be done as behavior-preserving frontend refactor when scoped.
+- No hard external blocker. Behavior-preserving frontend refactor.
 - Coordinate with active frontend/editor work to avoid merge conflicts.
-- Decide first safe slice (extract pure logic/services first recommended).
+- Node 24.x + Yarn available for frontend checks (`yarn install --frozen-lockfile` if deps stale).
 
 ## Risks / constraints
-- UI regressions in file operations or compile/save flows can be subtle.
+- UI regressions in file operations or compile/save flows can be subtle; mandatory smoke flows mitigate.
 - Over-abstraction would violate project simplicity; keep extracted units small and concrete.
+- Large component edits can conflict with parallel frontend work.
 
 ## Open questions
-- [ ] Confirm triage as R25 slice vs standalone frontend-maintainability item (default: R25 slice).
-- [ ] What is the first safe slice: extract pure logic/services only, or split both components in one PR?
-- [ ] Which user-visible flows are mandatory smoke checks (open/save, rename/move/delete, compile/preview, diagnostics)?
-- [ ] Is there appetite for adding/expanding frontend tests before refactor, or as part of the same item?
+- None (user decisions recorded 2026-12-04).
 
 ## Progress / evidence
 - 2026-12-03: Created from code audit findings; needs clarification/approval before implementation.
+- 2026-12-04 (clarify-feature, user): recorded decisions (R25 slice, extract pure logic/services first, all four smoke flows mandatory, tests in same item). Spec drafted with Ready-contract fields.
+- 2026-12-04 (clarify-feature, user): explicit approval recorded; moved to `docs/plan/ready/frontend-editor-file-tree-decomposition.md` (pre-approved for implementation/PR flow; merge remains human).
