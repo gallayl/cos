@@ -5,14 +5,14 @@ import { astToBerry } from '../ide/ast-to-berry'
 import type { BerryCompileMetadata, BerryCompileProfile, BerryDiagnostic } from '../ide/ast-to-berry'
 import { BerryCompileContext } from '../ide/berry-compile-context'
 import { CosFilesError, describeCosError, writeTextFile, type CosDirEntry } from '../ide/files/cos-files'
-import { berryPathFor, canOpenPath, languageForPath, parentPath } from '../ide/files/paths'
+import { canOpenPath, languageForPath, parentPath } from '../ide/files/paths'
 import { getAst } from '../ide/get-ast'
 import '../ide/monaco-languages'
 import '../ide/register-cos-sdk'
-import { fetchReferencedWorkspaceTypes, resolveImportPath } from '../ide/import-resolution'
-import { collectRelativeImportSpecifiers } from '../ide/import-specifiers'
+import { fetchReferencedWorkspaceTypes } from '../ide/import-resolution'
 import { registerWorkspaceTypeScriptFile } from '../ide/typescript-workspace'
 import { BerryErrorAnnotator } from './berry-error-annotator'
+import { compileAndWriteBerryFile, findOutdatedBerryDependencies } from './berry-compile-workflow'
 import { CompileOutput } from './compile-output'
 import { DeviceAccess } from './device-access'
 import {
@@ -267,6 +267,9 @@ export const EditorApp = Shade({
       return result
     }
 
+    const compileTsToBerry = (source: string, entrypoint: boolean) =>
+      astToBerry(getAst(source), { profile: DEFAULT_COMPILE_PROFILE, entrypoint })
+
     const listEntries = async (directory: string, authorization: string): Promise<CosDirEntry[]> => {
       try {
         return await cache.directories.get(directory, authorization)
@@ -275,83 +278,24 @@ export const EditorApp = Shade({
       }
     }
 
-    const compileTsToBerry = (source: string, entrypoint: boolean) =>
-      astToBerry(getAst(source), { profile: DEFAULT_COMPILE_PROFILE, entrypoint })
-
-    const findOutdatedBerryDependencies = async (
+    const findOutdatedBerryDependenciesForDocument = async (
       documentPath: string,
       source: string,
       authorization: string,
-    ): Promise<string[]> => {
-      const outdated = new Set<string>()
-      const visited = new Set<string>()
-      const dirCache = new Map<string, CosDirEntry[]>()
+    ): Promise<string[]> =>
+      findOutdatedBerryDependencies(documentPath, source, {
+        listEntries: (directory) => listEntries(directory, authorization),
+        readText: (path) => cache.contents.get(path, authorization),
+        registerFile: registerWorkspaceTypeScriptFile,
+      })
 
-      const entriesFor = async (dir: string): Promise<CosDirEntry[]> => {
-        if (!dirCache.has(dir)) {
-          dirCache.set(dir, await listEntries(dir, authorization))
-        }
-        return dirCache.get(dir) ?? []
-      }
-
-      const visit = async (tsPath: string, tsSource: string): Promise<void> => {
-        const dir = parentPath(tsPath)
-        if (!dir) return
-        for (const specifier of collectRelativeImportSpecifiers(tsSource)) {
-          const depTs = resolveImportPath(dir, specifier)
-          if (!depTs || visited.has(depTs)) continue
-          visited.add(depTs)
-          const depDir = parentPath(depTs)
-          const depBe = berryPathFor(depTs)
-          if (!depDir || !depBe) continue
-          const depDirEntries = await entriesFor(depDir)
-          const tsName = depTs.slice(depTs.lastIndexOf('/') + 1)
-          const beName = depBe.slice(depBe.lastIndexOf('/') + 1)
-          const tsEntry = depDirEntries.find((e) => e.name === tsName && !e.is_dir)
-          const beEntry = depDirEntries.find((e) => e.name === beName && !e.is_dir)
-          let depSource: string
-          try {
-            depSource = await cache.contents.get(depTs, authorization)
-          } catch {
-            continue
-          }
-          registerWorkspaceTypeScriptFile(depTs, depSource)
-          if (!beEntry || !tsEntry || beEntry.mtime < tsEntry.mtime) {
-            outdated.add(depTs)
-          }
-          await visit(depTs, depSource)
-        }
-      }
-
-      await visit(documentPath, source)
-      return [...outdated].sort()
-    }
-
-    const compileAndWriteBerryFile = async (tsPath: string, authorization: string): Promise<string | null> => {
-      const bePath = berryPathFor(tsPath)
-      if (!bePath) return 'Not a TypeScript file'
-      let source: string
-      try {
-        source = await cache.contents.get(tsPath, authorization)
-      } catch (error) {
-        return `${tsPath}: ${describeCosError(error)}`
-      }
-      const compiled = compileTsToBerry(source, false)
-      if (!compiled.ok) {
-        return `${tsPath}: compile failed (${compiled.diagnostics.length} issue(s))`
-      }
-      try {
-        await writeTextFile(bePath, compiled.code, { authorization })
-        const parent = parentPath(bePath)
-        if (parent) {
-          cache.refreshDirectory(parent, authorization)
-        }
-        return null
-      } catch (error) {
-        return `${bePath}: ${describeCosError(error)}`
-      }
-    }
-
+    const compileAndWriteBerryFileForDevice = async (tsPath: string, authorization: string): Promise<string | null> =>
+      compileAndWriteBerryFile(tsPath, {
+        readText: (path) => cache.contents.get(path, authorization),
+        compileTsToBerry,
+        writeText: (path, content) => writeTextFile(path, content, { authorization }),
+        refreshDirectory: (directory) => cache.refreshDirectory(directory, authorization),
+      })
     const compileBerry = async () => {
       const current = live.document
       if (!current) return
@@ -374,7 +318,7 @@ export const EditorApp = Shade({
 
       const authorization = access.authorization.getValue()
       try {
-        const outdated = await findOutdatedBerryDependencies(current.path, current.text, authorization)
+        const outdated = await findOutdatedBerryDependenciesForDocument(current.path, current.text, authorization)
         if (outdated.length > 0) {
           const message = `The following imported files have missing or outdated Berry output:\n${outdated
             .map((p) => `- ${p}`)
@@ -382,7 +326,7 @@ export const EditorApp = Shade({
           if (window.confirm(message)) {
             const failures: string[] = []
             for (const dep of outdated) {
-              const failure = await compileAndWriteBerryFile(dep, authorization)
+              const failure = await compileAndWriteBerryFileForDevice(dep, authorization)
               if (failure) failures.push(failure)
             }
             if (failures.length > 0) {
