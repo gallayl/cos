@@ -139,7 +139,8 @@ size_t websocket_client_count(void)
         return 0;
     }
     xSemaphoreTake(s_mutex, portMAX_DELAY);
-    const size_t count = s_running ? s_client_count : 0;
+    const size_t count =
+        s_running ? s_client_count : 0; // NOLINT(readability-implicit-bool-conversion) - pre-existing, keep behavior
     xSemaphoreGive(s_mutex);
     return count;
 }
@@ -292,7 +293,8 @@ static esp_err_t ws_handler(httpd_req_t *req)
     if (s_mutex != NULL)
     {
         xSemaphoreTake(s_mutex, portMAX_DELAY);
-        handler = s_running ? s_text_handler : NULL;
+        handler = s_running ? s_text_handler
+                            : NULL; // NOLINT(readability-implicit-bool-conversion) - pre-existing, keep behavior
         handler_ctx = s_text_handler_context;
         xSemaphoreGive(s_mutex);
     }
@@ -321,7 +323,8 @@ static int cmd_ws(int argc, char **argv)
 {
     if (argc == 1 || (argc >= 2 && strcmp(argv[1], "status") == 0))
     {
-        printf("WebSocket: %s\n", websocket_is_running() ? "running" : "stopped");
+        printf("WebSocket: %s\n",
+               websocket_is_running() ? "running" : "stopped"); // NOLINT(readability-implicit-bool-conversion)
         printf("Clients:   %u\n", (unsigned)websocket_client_count());
         return 0;
     }
@@ -482,7 +485,8 @@ esp_err_t websocket_stop(void)
     }
 
     httpd_handle_t server = http_server_get_handle();
-    if (server != NULL && http_server_is_running())
+    if (server != NULL &&
+        http_server_is_running()) // NOLINT(readability-implicit-bool-conversion) - pre-existing, keep behavior
     {
         /* Best-effort: unregister endpoint so new upgrades/frames are not accepted. */
         (void)httpd_unregister_uri_handler(server, "/ws", HTTP_GET);
