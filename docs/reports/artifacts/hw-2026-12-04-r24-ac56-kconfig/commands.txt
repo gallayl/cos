@@ -1,0 +1,12 @@
+mem
+services
+wifi status
+berry eval "import http; print('HTTP_OK')"
+berry eval "var sc=http.create_server(); try http.listen(sc,80); catch(e) print('COLL:'+str(e)); end; http.close(sc); print('COLL_DONE')"
+mem
+berry eval "s=http.create_server(); print('S_CREATED')"
+berry eval "http.get(s,'/ping',def(req,res,next) res.send('pong') end); print('ROUTE_OK')"
+berry eval "try print('LISTEN:'+str(http.listen(s,8081))); catch(e) print('LISTEN_ERR:'+str(e)); end"
+mem
+berry eval "try print('CLOSE:'+str(http.close(s))); catch(e) print('CLOSE_ERR:'+str(e)); end"
+mem

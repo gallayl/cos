@@ -1,0 +1,6 @@
+berry eval "import http; print('HTTP_OK')"
+berry eval "var sc=http.create_server(); try http.listen(sc,80); except .. as e print('COLL:'+str(e)); end; http.close(sc); print('COLL_DONE')"
+berry eval "s=http.create_server(); http.get(s,'/ping',def(req,res,next) res.send('pong') end); print('READY')"
+berry eval "try print('LISTEN:'+str(http.listen(s,8081))); except .. as e print('LISTEN_ERR:'+str(e)); end"
+berry eval "try print('CLOSE:'+str(http.close(s))); except .. as e print('CLOSE_ERR:'+str(e)); end"
+mem

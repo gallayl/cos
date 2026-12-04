@@ -81,3 +81,12 @@ Supported body handling: text/raw and best-effort JSON parse for `req.json`. Bod
 - `python -m unittest discover -s scripts -p "test_*.py"` — **PASS** (3/3, OK).
 - Initial `make test` — **FAIL** (exit 1) due known intermittent Windows flake: `test_berry_http_logic` exit `0xc0000139` after 6472s (33/34 other CTest passed). Direct `.\test\build\test_berry_http_logic.exe` — **PASS** (18/18, 0 failures). `ctest --test-dir test/build --output-on-failure` rerun — **PASS** (34/34).
 - Not run: frontend checks (no frontend/storage TS/SDK change), `make docs-check` (no Doxygen/public header changes), integration/QEMU, **on-device AC56 rerun required** (thresholds now tunable for hardware validation).
+
+## Follow-up: AC56 on-device rerun (default thresholds, 2026-12-04)
+
+- Firmware: `cos` `734f334` (PR #123), ESP-IDF v6.1, COM3, STA `mordor` `192.168.0.187`.
+- PASS: boot/identity, core services running, STA connected, core HTTP reachable from host (`curl.exe http://192.168.0.187/api/heap` -> `HTTP_CODE:401`), `@cos/http` import/create/route.
+- FAIL/BLOCKED: `http.listen(s,8081)` returned `LISTEN_ERR:runtime_error` under low heap (svc_mem default_free 7088-13064 / default_largest_block 5888-12288; below default 40960/32768 preflight). Explicit preflight ESP_LOGI line not captured in transcript.
+- INCONCLUSIVE: port-80 conflict (serial TX mangling), close after rejected listen (console hang/no output reproduced; recovered by reset).
+- Not run/blocked: happy-path LAN R24 serve/chat/echo, dynamic unregister/dispatch-conflict, busy/504/H2, cleanup-on-stop/VM-reset, core unaffected during active R24 serving.
+- Evidence: [`docs/reports/artifacts/hw-2026-12-04-r24-ac56-kconfig/summary.md`](artifacts/hw-2026-12-04-r24-ac56-kconfig/summary.md).
