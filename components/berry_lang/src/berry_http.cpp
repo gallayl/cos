@@ -8,6 +8,10 @@
 #include "esp_http_server.h"
 #include "esp_log.h"
 
+#if __has_include("sdkconfig.h")
+#include "sdkconfig.h"
+#endif
+
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
 #include "freertos/task.h"
@@ -36,6 +40,19 @@ constexpr char TAG[] = "berry_http";
 
 constexpr int MIN_TIMEOUT_MS = 1;
 constexpr int MAX_TIMEOUT_MS = 30000;
+
+constexpr size_t R24_LISTEN_MIN_FREE_8BIT_RUNTIME =
+#ifdef CONFIG_COS_R24_LISTEN_MIN_FREE_8BIT
+    static_cast<size_t>(CONFIG_COS_R24_LISTEN_MIN_FREE_8BIT);
+#else
+    R24_LISTEN_MIN_FREE_8BIT;
+#endif
+constexpr size_t R24_LISTEN_MIN_LARGEST_8BIT_RUNTIME =
+#ifdef CONFIG_COS_R24_LISTEN_MIN_LARGEST_8BIT
+    static_cast<size_t>(CONFIG_COS_R24_LISTEN_MIN_LARGEST_8BIT);
+#else
+    R24_LISTEN_MIN_LARGEST_8BIT;
+#endif
 
 struct Route
 {
@@ -993,15 +1010,17 @@ int http_listen(bvm *vm)
     const size_t largest_8bit = heap_caps_get_largest_free_block(MALLOC_CAP_8BIT);
     ESP_LOGI(TAG, "listen preflight: free_8bit=%u largest_8bit=%u min_free=%u min_largest=%u",
              static_cast<unsigned>(free_8bit), static_cast<unsigned>(largest_8bit),
-             static_cast<unsigned>(R24_LISTEN_MIN_FREE_8BIT), static_cast<unsigned>(R24_LISTEN_MIN_LARGEST_8BIT));
-    if (is_listen_heap_insufficient(free_8bit, largest_8bit))
+             static_cast<unsigned>(R24_LISTEN_MIN_FREE_8BIT_RUNTIME),
+             static_cast<unsigned>(R24_LISTEN_MIN_LARGEST_8BIT_RUNTIME));
+    if (is_listen_heap_insufficient(free_8bit, largest_8bit, R24_LISTEN_MIN_FREE_8BIT_RUNTIME,
+                                    R24_LISTEN_MIN_LARGEST_8BIT_RUNTIME))
     {
         char msg[128];
         std::snprintf(msg, sizeof(msg),
                       "insufficient heap to start server (free_8bit=%u largest_8bit=%u, need free>=%u largest>=%u)",
                       static_cast<unsigned>(free_8bit), static_cast<unsigned>(largest_8bit),
-                      static_cast<unsigned>(R24_LISTEN_MIN_FREE_8BIT),
-                      static_cast<unsigned>(R24_LISTEN_MIN_LARGEST_8BIT));
+                      static_cast<unsigned>(R24_LISTEN_MIN_FREE_8BIT_RUNTIME),
+                      static_cast<unsigned>(R24_LISTEN_MIN_LARGEST_8BIT_RUNTIME));
         be_raise(vm, "runtime_error", msg);
     }
 
