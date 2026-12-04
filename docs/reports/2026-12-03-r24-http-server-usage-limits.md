@@ -36,7 +36,7 @@ R24 provides a script-facing user HTTP server module (`@cos/http`) for Berry/Typ
 | Handler timeout | 5000 ms default | client gets `504 Gateway Timeout`; late completion ignored by epoch |
 | httpd task stack | 4096 B | `esp_httpd` task stack; handlers run on dispatch task, so httpd task is I/O-only |
 | Dispatch task stack | 6144 B | `xTaskCreate` failure returns `503 Service Unavailable` (no inline no-timeout fallback) |
-| Listen heap preflight | free_8bit>=40960, largest_8bit>=32768 | `listen` raises clear `runtime_error` with actual/required values; no partial start/listener |
+| Listen heap preflight | default free_8bit>=40960, largest_8bit>=32768 (Kconfig: `CONFIG_COS_R24_LISTEN_MIN_FREE_8BIT`, `CONFIG_COS_R24_LISTEN_MIN_LARGEST_8BIT`) | `listen` raises clear `runtime_error` with actual/required values; no partial start/listener; tune for HW validation (AC56) |
 | Core port conflict | port 80 rejected | `listen` raises `port conflicts with core server` |
 
 Supported body handling: text/raw and best-effort JSON parse for `req.json`. Body-bearing methods read/limit bodies; other methods with `content_len > 0` are also size-checked/drained on overflow.
@@ -51,7 +51,7 @@ Supported body handling: text/raw and best-effort JSON parse for `req.json`. Bod
 ## Known limitations / blockers
 
 - **H2 (known blocker):** handler timeout is client-visible (`504`), but a non-cooperative Berry handler can still hold the VM lock and leave the server busy/uncloseable until VM/app reset. Spec-complete "server remains healthy after timeout" recovery is not fully met.
-- **Heap pressure / AC56 (mitigated, HW revalidation pending):** on-device AC56 (2026-12-03, `329b440`) showed default heap collapse after R24 `listen(8081)` made R24 and core `:80` HTTP unreachable until `close()`. Follow-up fix reduces httpd task stack (`6144->4096`), sets `backlog_conn=2`, and adds a listen heap preflight (`free_8bit>=40960`, `largest_8bit>=32768`) that fails cleanly with no partial listener. **Not yet hardware-revalidated**; AC56 remains FAIL/BLOCKED until on-device rerun confirms stable serving.
+- **Heap pressure / AC56 (mitigated, HW revalidation pending):** on-device AC56 (2026-12-03, `329b440`) showed default heap collapse after R24 `listen(8081)` made R24 and core `:80` HTTP unreachable until `close()`. Follow-up fix reduces httpd task stack (`6144->4096`), sets `backlog_conn=2`, and adds a listen heap preflight (defaults `free_8bit>=40960`, `largest_8bit>=32768`, Kconfig-tunable via `CONFIG_COS_R24_LISTEN_MIN_FREE_8BIT` / `CONFIG_COS_R24_LISTEN_MIN_LARGEST_8BIT`) that fails cleanly with no partial listener. **Not yet hardware-revalidated**; AC56 remains FAIL/BLOCKED until on-device rerun confirms stable serving.
 - **Teardown shortcut:** if dispatch is in-flight/running during close/teardown, cleanup may be deferred/leaked-until-reset to avoid UAF.
 - **R24-specific integration test (AC55):** no dedicated QEMU/integration echo-JSON harness exists for `@cos/http`. Feasibility is limited in current `integration_test/` environment because tests run in QEMU and a LAN/client-to-device HTTP flow against a user `esp_httpd` instance requires network setup not covered by existing integration harnesses. **Rationale/compensation:** host unit tests cover extracted pure routing/parsing helpers (`test/test_berry_http_logic.cpp`); examples provide manual/on-device echo/chat scenarios; required hardware/manual validation remains blocking for full AC evidence.
 - **Hardware validation pending:** on-device LAN client validation (chat/echo, port collision, single-request/timeout behavior, dynamic route changes, cleanup on close/stop/VM reset, core server unaffected) has partial evidence recorded in the ready item but is not complete and remains a human/merge-blocking gate where required.
@@ -70,3 +70,14 @@ Supported body handling: text/raw and best-effort JSON parse for `req.json`. Bod
 - `.\test\build\test_berry_http_logic.exe` — **PASS** (14/14); full `make test` had known intermittent Windows `0xc0000139` flake for `test_berry_http_logic`, direct exe + ctest rerun passed.
 - `python -m unittest discover -s scripts -p "test_*.py"` — **PASS** (3/3, OK).
 - Not run: `make build` / `make lint` (no ESP-IDF/clang-tidy env in shell; CI covers), integration/QEMU, **on-device AC56 rerun required**.
+
+## Follow-up: Kconfig-tunable listen preflight (2026-12-04)
+
+- Code: `components/berry_lang/Kconfig` adds `CONFIG_COS_R24_LISTEN_MIN_FREE_8BIT` (default 40960) and `CONFIG_COS_R24_LISTEN_MIN_LARGEST_8BIT` (default 32768). `components/berry_lang/src/berry_http_logic.h` extends `is_listen_heap_insufficient` with optional threshold params (defaults preserved). `components/berry_lang/src/berry_http.cpp` uses Kconfig/runtime thresholds in preflight log/check/error.
+- Tests: `test/test_berry_http_logic.cpp` adds custom-threshold assertions (18/18 PASS direct exe).
+- `make format-check` — **PASS** (exit 0).
+- `make build` — **PASS** (exit 0, ESP-IDF v6.1, `cos.bin` built; pre-existing ESP_ROM_ELF_DIR gdbinit warning and `shell_fs_cmds.c:resolve_arg` warning only).
+- `make lint` — **FAIL** (exit 1, pre-existing clang-tidy noise across repo; no "treated as error"/new errors attributable to this slice observed in quick scan).
+- `python -m unittest discover -s scripts -p "test_*.py"` — **PASS** (3/3, OK).
+- Initial `make test` — **FAIL** (exit 1) due known intermittent Windows flake: `test_berry_http_logic` exit `0xc0000139` after 6472s (33/34 other CTest passed). Direct `.\test\build\test_berry_http_logic.exe` — **PASS** (18/18, 0 failures). `ctest --test-dir test/build --output-on-failure` rerun — **PASS** (34/34).
+- Not run: frontend checks (no frontend/storage TS/SDK change), `make docs-check` (no Doxygen/public header changes), integration/QEMU, **on-device AC56 rerun required** (thresholds now tunable for hardware validation).

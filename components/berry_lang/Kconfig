@@ -1,0 +1,22 @@
+menu "COS Berry HTTP (R24)"
+
+config COS_R24_LISTEN_MIN_FREE_8BIT
+    int "R24 listen preflight: minimum free 8-bit heap (bytes)"
+    default 40960
+    range 8192 262144
+    help
+        Minimum MALLOC_CAP_8BIT free heap required before starting the R24
+        user httpd listener (listen heap preflight). Lower values may allow
+        listen on tighter boots but increase risk of heap exhaustion/crash.
+        Current defaults are conservative; tune for hardware validation (AC56).
+
+config COS_R24_LISTEN_MIN_LARGEST_8BIT
+    int "R24 listen preflight: minimum largest 8-bit block (bytes)"
+    default 32768
+    range 4096 262144
+    help
+        Minimum largest MALLOC_CAP_8BIT free block required before starting
+        the R24 user httpd listener. Lower values may allow listen on tighter
+        boots but increase risk of allocation failure under httpd load.
+
+endmenu
