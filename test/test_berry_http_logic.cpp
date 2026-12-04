@@ -185,6 +185,12 @@ static void test_listen_heap_preflight_predicate(void)
                                                  berry_http_logic::R24_LISTEN_MIN_LARGEST_8BIT));
     TEST_ASSERT_TRUE(is_listen_heap_insufficient(berry_http_logic::R24_LISTEN_MIN_FREE_8BIT,
                                                  berry_http_logic::R24_LISTEN_MIN_LARGEST_8BIT - 1));
+
+    // Custom thresholds (Kconfig-tunable at runtime): allow tighter boots when explicitly configured.
+    TEST_ASSERT_FALSE(is_listen_heap_insufficient(16384, 8192, 16384, 8192));
+    TEST_ASSERT_TRUE(is_listen_heap_insufficient(16383, 8192, 16384, 8192));
+    TEST_ASSERT_TRUE(is_listen_heap_insufficient(16384, 8191, 16384, 8192));
+    TEST_ASSERT_FALSE(is_listen_heap_insufficient(13476, 7168, 8192, 4096));
 }
 
 static void test_r24_contract_constants(void)

@@ -60,9 +60,11 @@ inline bool is_route_limit_exceeded(size_t count)
     return count >= MAX_ROUTES;
 }
 
-inline bool is_listen_heap_insufficient(size_t free_8bit, size_t largest_8bit)
+inline bool is_listen_heap_insufficient(size_t free_8bit, size_t largest_8bit,
+                                        size_t min_free_8bit = R24_LISTEN_MIN_FREE_8BIT,
+                                        size_t min_largest_8bit = R24_LISTEN_MIN_LARGEST_8BIT)
 {
-    return free_8bit < R24_LISTEN_MIN_FREE_8BIT || largest_8bit < R24_LISTEN_MIN_LARGEST_8BIT;
+    return free_8bit < min_free_8bit || largest_8bit < min_largest_8bit;
 }
 
 inline std::string to_lower(std::string s)
