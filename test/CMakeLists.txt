@@ -197,6 +197,8 @@ add_library(shell_logic STATIC
     ${COMPONENT_DIR}/components/shell/src/shell.c
     ${COMPONENT_DIR}/components/shell/src/shell_alias.c
     ${COMPONENT_DIR}/components/shell/src/shell_script.c
+    ${COMPONENT_DIR}/components/shell/src/shell_script_path.c
+    ${COMPONENT_DIR}/components/shell/src/shell_script_resolve.c
     ${COMPONENT_DIR}/components/shell/src/shell_redirection.c
     ${COMPONENT_DIR}/components/shell/src/shell_keyparse.c
     ${COMPONENT_DIR}/components/shell/src/shell_fs_cmds.c

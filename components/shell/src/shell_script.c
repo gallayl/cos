@@ -1,14 +1,13 @@
 #include "shell_script.h"
+#include "shell_script_internal.h"
 
 #include "berry_runtime.h"
 #include "filesystem.h"
-#include "shell.h"
 #include "shell_redirection.h"
 
 #include "esp_console.h"
 #include "esp_log.h"
 
-#include <ctype.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <stdint.h>
@@ -21,457 +20,7 @@
 
 static const char *const TAG = "shell_script";
 
-#define PATH_FILE "/flash/.cos_path"
-#define PATH_MAX_ENTRIES 8
-#define PATH_FILE_MAX (PATH_MAX_ENTRIES * (VFS_PATH_MAX + 1))
 #define SCRIPT_DISPATCH_ARGS 16
-
-static char s_path_dirs[PATH_MAX_ENTRIES][VFS_PATH_MAX];
-static size_t s_path_count;
-
-static bool is_explicit_script_token(const char *token)
-{
-    // NOLINTNEXTLINE(readability-implicit-bool-conversion)
-    return (token != NULL) && (strchr(token, '/') !=
-                               NULL); // NOLINT(readability-implicit-bool-conversion) - preserve existing behavior/types
-}
-
-static bool has_be_extension(const char *name)
-{
-    if (name == NULL)
-    {
-        return false;
-    }
-    size_t len = strlen(name);
-    // NOLINTNEXTLINE(readability-implicit-bool-conversion)
-    return (len >= 3) && (strcmp(name + len - 3, ".be") ==
-                          0); // NOLINT(readability-implicit-bool-conversion) - preserve existing behavior/types
-}
-
-static esp_err_t normalize_path_dir(const char *input, char *normalized, size_t len)
-{
-    if (input == NULL || normalized == NULL)
-    {
-        return ESP_ERR_INVALID_ARG;
-    }
-
-    esp_err_t err = shell_resolve_relative(input, normalized, len);
-    if (err != ESP_OK)
-    {
-        return err;
-    }
-
-    if (strcmp(normalized, "/") != 0)
-    {
-        size_t nlen = strlen(normalized);
-        if (nlen > 1 && normalized[nlen - 1] == '/')
-        {
-            normalized[nlen - 1] = '\0';
-        }
-    }
-    return ESP_OK;
-}
-
-static int find_path_entry(const char *normalized)
-{
-    for (size_t i = 0; i < s_path_count; i++)
-    {
-        if (strcmp(s_path_dirs[i], normalized) == 0)
-        {
-            return (int)i;
-        }
-    }
-    return -1;
-}
-
-static esp_err_t save_path_config(void)
-{
-    char contents[PATH_FILE_MAX];
-    size_t length = 0;
-
-    for (size_t i = 0; i < s_path_count; i++)
-    {
-        int written = snprintf(contents + length, sizeof(contents) - length, "%s\n", s_path_dirs[i]);
-        if (written < 0 || (size_t)written >= sizeof(contents) - length)
-        {
-            return ESP_ERR_INVALID_SIZE;
-        }
-        length += (size_t)written;
-    }
-
-    return vfs_write_file(PATH_FILE, contents, length);
-}
-
-static void load_path_config(void)
-{
-    s_path_count = 0;
-    if (!vfs_exists(PATH_FILE))
-    {
-        return;
-    }
-
-    char contents[PATH_FILE_MAX + 1];
-    size_t length = 0;
-    esp_err_t err = vfs_read_file(PATH_FILE, contents, sizeof(contents) - 1, &length);
-    if (err != ESP_OK)
-    {
-        ESP_LOGW(TAG, "Could not read %s: %s", PATH_FILE, esp_err_to_name(err));
-        return;
-    }
-    contents[length] = '\0';
-
-    char *line = contents;
-    while (*line != '\0' && s_path_count < PATH_MAX_ENTRIES)
-    {
-        char *end = strchr(line, '\n');
-        if (end != NULL)
-        {
-            *end = '\0';
-        }
-        size_t line_len = strlen(line);
-        if (line_len > 0 && line[line_len - 1] == '\r')
-        {
-            line[--line_len] = '\0';
-        }
-
-        if (line_len > 0)
-        {
-            char normalized[VFS_PATH_MAX];
-            if (normalize_path_dir(line, normalized, sizeof(normalized)) == ESP_OK && normalized[0] == '/' &&
-                find_path_entry(normalized) < 0)
-            {
-                snprintf(s_path_dirs[s_path_count], VFS_PATH_MAX, "%.*s", VFS_PATH_MAX - 1, normalized);
-                s_path_count++;
-            }
-            else
-            {
-                ESP_LOGW(TAG, "Ignoring invalid path entry: %s", line);
-            }
-        }
-
-        if (end == NULL)
-        {
-            break;
-        }
-        line = end + 1;
-    }
-}
-
-static void print_path_usage(void)
-{
-    printf("Usage: path [list|add <directory>|remove <directory>|clear]\n");
-}
-
-static int cmd_path(int argc, char **argv)
-{
-    if (argc == 1 || (argc == 2 && strcmp(argv[1], "list") == 0))
-    {
-        if (s_path_count == 0)
-        {
-            printf("(empty)\n");
-        }
-        else
-        {
-            for (size_t i = 0; i < s_path_count; i++)
-            {
-                printf("%s\n", s_path_dirs[i]);
-            }
-        }
-        return 0;
-    }
-
-    if (argc == 2 && strcmp(argv[1], "clear") == 0)
-    {
-        char saved[PATH_MAX_ENTRIES][VFS_PATH_MAX];
-        size_t saved_count = s_path_count;
-        memcpy(saved, s_path_dirs, sizeof(saved));
-        s_path_count = 0;
-        memset(s_path_dirs, 0, sizeof(s_path_dirs));
-        esp_err_t err = save_path_config();
-        if (err != ESP_OK)
-        {
-            s_path_count = saved_count;
-            memcpy(s_path_dirs, saved, sizeof(saved));
-            printf("path: could not save configuration: %s\n", esp_err_to_name(err));
-            return 1;
-        }
-        return 0;
-    }
-
-    if (argc == 3 && strcmp(argv[1], "add") == 0)
-    {
-        char normalized[VFS_PATH_MAX];
-        esp_err_t err = normalize_path_dir(argv[2], normalized, sizeof(normalized));
-        if (err != ESP_OK)
-        {
-            printf("path: invalid directory '%s': %s\n", argv[2], esp_err_to_name(err));
-            return 1;
-        }
-        if (!vfs_is_directory(normalized))
-        {
-            printf("path: '%s' is not an available directory\n", normalized);
-            return 1;
-        }
-        if (find_path_entry(normalized) >= 0)
-        {
-            return 0;
-        }
-        if (s_path_count >= PATH_MAX_ENTRIES)
-        {
-            printf("path: maximum of %u directories reached\n", (unsigned)PATH_MAX_ENTRIES);
-            return 1;
-        }
-
-        char saved[PATH_MAX_ENTRIES][VFS_PATH_MAX];
-        size_t saved_count = s_path_count;
-        memcpy(saved, s_path_dirs, sizeof(saved));
-        snprintf(s_path_dirs[s_path_count], VFS_PATH_MAX, "%.*s", VFS_PATH_MAX - 1, normalized);
-        s_path_count++;
-        err = save_path_config();
-        if (err != ESP_OK)
-        {
-            s_path_count = saved_count;
-            memcpy(s_path_dirs, saved, sizeof(saved));
-            printf("path: could not save configuration: %s\n", esp_err_to_name(err));
-            return 1;
-        }
-        return 0;
-    }
-
-    if (argc == 3 && strcmp(argv[1], "remove") == 0)
-    {
-        char normalized[VFS_PATH_MAX];
-        esp_err_t err = normalize_path_dir(argv[2], normalized, sizeof(normalized));
-        if (err != ESP_OK)
-        {
-            printf("path: invalid directory '%s': %s\n", argv[2], esp_err_to_name(err));
-            return 1;
-        }
-        int index = find_path_entry(normalized);
-        if (index < 0)
-        {
-            printf("path: '%s' not found\n", normalized);
-            return 1;
-        }
-
-        char saved[PATH_MAX_ENTRIES][VFS_PATH_MAX];
-        size_t saved_count = s_path_count;
-        memcpy(saved, s_path_dirs, sizeof(saved));
-        memmove(&s_path_dirs[index], &s_path_dirs[index + 1],
-                (s_path_count - (size_t)index - 1) * sizeof(s_path_dirs[0]));
-        memset(&s_path_dirs[s_path_count - 1], 0, sizeof(s_path_dirs[0]));
-        s_path_count--;
-        err = save_path_config();
-        if (err != ESP_OK)
-        {
-            s_path_count = saved_count;
-            memcpy(s_path_dirs, saved, sizeof(saved));
-            printf("path: could not save configuration: %s\n", esp_err_to_name(err));
-            return 1;
-        }
-        return 0;
-    }
-
-    print_path_usage();
-    return 1;
-}
-
-static esp_err_t join_script_candidate(const char *dir, const char *name, char *out, size_t len)
-{
-    if (strcmp(dir, "/") == 0)
-    {
-        return snprintf(out, len, "/%s", name) < (int)len ? ESP_OK : ESP_ERR_INVALID_SIZE;
-    }
-    return snprintf(out, len, "%s/%s", dir, name) < (int)len ? ESP_OK : ESP_ERR_INVALID_SIZE;
-}
-
-static esp_err_t script_candidate_name(const char *token, bool explicit_path, char *name, size_t len)
-{
-    if (token == NULL || name == NULL || len == 0)
-    {
-        return ESP_ERR_INVALID_ARG;
-    }
-
-    if (has_be_extension(token))
-    {
-        return snprintf(name, len, "%s", token) < (int)len ? ESP_OK : ESP_ERR_INVALID_SIZE;
-    }
-
-    return snprintf(name, len, "%s.be", token) < (int)len ? ESP_OK : ESP_ERR_INVALID_SIZE;
-    (void)explicit_path;
-}
-
-static esp_err_t resolve_explicit_script(const char *token, char *resolved, size_t len, bool *found)
-{
-    *found = false;
-    char with_ext[VFS_PATH_MAX];
-    esp_err_t err = script_candidate_name(token, true, with_ext, sizeof(with_ext));
-    if (err != ESP_OK)
-    {
-        return err;
-    }
-    err = shell_resolve_relative(with_ext, resolved, len);
-    if (err != ESP_OK)
-    {
-        return err;
-    }
-    if (vfs_exists(resolved))
-    {
-        if (vfs_is_directory(resolved))
-        {
-            return ESP_ERR_INVALID_ARG;
-        }
-        *found = true;
-        return ESP_OK;
-    }
-    return ESP_OK;
-}
-
-static esp_err_t resolve_script_token(const char *token, bool explicit_path, char *resolved, size_t len, bool *found)
-{
-    *found = false;
-    if (token == NULL)
-    {
-        return ESP_ERR_INVALID_ARG;
-    }
-
-    if (explicit_path)
-    {
-        return resolve_explicit_script(token, resolved, len, found);
-    }
-
-    char name[VFS_PATH_MAX];
-    esp_err_t err = script_candidate_name(token, false, name, sizeof(name));
-    if (err != ESP_OK)
-    {
-        return err;
-    }
-
-    char candidate[VFS_PATH_MAX];
-    err = join_script_candidate(shell_get_cwd(), name, candidate, sizeof(candidate));
-    if (err != ESP_OK)
-    {
-        return err;
-    }
-    // NOLINTNEXTLINE(readability-implicit-bool-conversion)
-    if (vfs_exists(candidate) &&
-        !vfs_is_directory(candidate)) // NOLINT(readability-implicit-bool-conversion, readability-simplify-boolean-expr)
-                                      // - preserve existing behavior/types
-    {
-        snprintf(resolved, len, "%.*s", (int)(len - 1), candidate);
-        *found = true;
-        return ESP_OK;
-    }
-
-    for (size_t i = 0; i < s_path_count; i++)
-    {
-        err = join_script_candidate(s_path_dirs[i], name, candidate, sizeof(candidate));
-        if (err != ESP_OK)
-        {
-            return err;
-        }
-        if (vfs_exists(candidate))
-        {
-            if (vfs_is_directory(candidate))
-            {
-                continue;
-            }
-            snprintf(resolved, len, "%.*s", (int)(len - 1), candidate);
-            *found = true;
-            return ESP_OK;
-        }
-    }
-
-    /* Built-in default stock script location (searched last). */
-    err = join_script_candidate("/flash/scripts", name, candidate, sizeof(candidate));
-    if (err != ESP_OK)
-    {
-        return err;
-    }
-    // NOLINTNEXTLINE(readability-implicit-bool-conversion)
-    if (vfs_exists(candidate) &&
-        !vfs_is_directory(candidate)) // NOLINT(readability-implicit-bool-conversion, readability-simplify-boolean-expr)
-    {
-        snprintf(resolved, len, "%.*s", (int)(len - 1), candidate);
-        *found = true;
-        return ESP_OK;
-    }
-
-    return ESP_OK;
-}
-
-static esp_err_t resolve_script_command(int argc, char **argv, bool explicit_path, char *resolved, size_t len,
-                                        bool *found)
-{
-    (void)argc;
-    if (argv == NULL || argv[0] == NULL)
-    {
-        return ESP_ERR_INVALID_ARG;
-    }
-    return resolve_script_token(argv[0], explicit_path, resolved, len, found);
-}
-
-static void print_nonexplicit_search_locations(void)
-{
-    printf("  %s\n", shell_get_cwd());
-    for (size_t i = 0; i < s_path_count; i++)
-    {
-        printf("  %s\n", s_path_dirs[i]);
-    }
-    printf("  /flash/scripts\n");
-}
-
-static void print_which_usage(void)
-{
-    printf("Usage: which <name-or-path>\n");
-}
-
-static int cmd_which(int argc, char **argv)
-{
-    if (argc != 2)
-    {
-        print_which_usage();
-        return 1;
-    }
-
-    const char *token = argv[1];
-    const bool explicit_path = is_explicit_script_token(token);
-    char resolved[VFS_PATH_MAX];
-    bool found = false;
-    esp_err_t err = resolve_script_token(token, explicit_path, resolved, sizeof(resolved), &found);
-    if (err != ESP_OK)
-    {
-        printf("which: %s: %s\n", token, esp_err_to_name(err));
-        if (explicit_path)
-        {
-            printf("Searched explicit path: %s\n", resolved[0] != '\0' ? resolved : token);
-        }
-        else
-        {
-            printf("Searched locations:\n");
-            print_nonexplicit_search_locations();
-        }
-        return 1;
-    }
-    if (found)
-    {
-        printf("%s\n", resolved);
-        return 0;
-    }
-
-    if (explicit_path)
-    {
-        printf("which: %s: not found\n", token);
-        printf("Searched explicit path: %s\n", resolved[0] != '\0' ? resolved : token);
-    }
-    else
-    {
-        printf("which: %s: not found\n", token);
-        printf("Searched locations:\n");
-        print_nonexplicit_search_locations();
-    }
-    return 1;
-}
 
 esp_err_t shell_script_try_exec(int argc, char **argv, bool explicit_path, int *ret, bool *handled)
 {
@@ -485,7 +34,7 @@ esp_err_t shell_script_try_exec(int argc, char **argv, bool explicit_path, int *
 
     char resolved[VFS_PATH_MAX];
     bool found = false;
-    esp_err_t err = resolve_script_command(argc, argv, explicit_path, resolved, sizeof(resolved), &found);
+    esp_err_t err = shell_script_resolve_command(argc, argv, explicit_path, resolved, sizeof(resolved), &found);
     if (err != ESP_OK)
     {
         printf("%s: %s\n", argv[0], esp_err_to_name(err));
@@ -496,7 +45,7 @@ esp_err_t shell_script_try_exec(int argc, char **argv, bool explicit_path, int *
         else
         {
             printf("Searched locations:\n");
-            print_nonexplicit_search_locations();
+            shell_script_print_search_locations();
         }
         *handled = true;
         return err;
@@ -559,7 +108,7 @@ static esp_err_t shell_dispatch_command_line(const char *line, int *ret)
     }
 
     bool handled = false;
-    err = shell_script_try_exec((int)argc, argv, is_explicit_script_token(argv[0]), ret, &handled);
+    err = shell_script_try_exec((int)argc, argv, shell_script_is_explicit_token(argv[0]), ret, &handled);
     free(copy);
     if (!handled)
     {
@@ -799,10 +348,10 @@ static esp_err_t shell_execute_pipeline_v1(const char *lhs, const char *rhs, int
         return ESP_OK;
     }
 
-    bool explicit_path = is_explicit_script_token(argv[0]);
+    bool explicit_path = shell_script_is_explicit_token(argv[0]);
     char resolved[VFS_PATH_MAX];
     bool found = false;
-    err = resolve_script_command((int)argc, argv, explicit_path, resolved, sizeof(resolved), &found);
+    err = shell_script_resolve_command((int)argc, argv, explicit_path, resolved, sizeof(resolved), &found);
     if (err != ESP_OK || !found)
     {
         free(rhs_copy);
@@ -954,35 +503,20 @@ esp_err_t shell_dispatch_expanded_line(const char *line, int *ret)
 
 esp_err_t shell_script_init(void)
 {
-    memset(s_path_dirs, 0, sizeof(s_path_dirs));
-    s_path_count = 0;
-
-    const esp_console_cmd_t path_command = {
-        .command = "path",
-        .help = "List or configure script search directories",
-        .hint = "[list|add <directory>|remove <directory>|clear]",
-        .func = &cmd_path,
-    };
-    esp_err_t err = esp_console_cmd_register(&path_command);
+    esp_err_t err = shell_script_path_register_cmd();
     if (err != ESP_OK)
     {
         return err;
     }
 
-    const esp_console_cmd_t which_command = {
-        .command = "which",
-        .help = "Resolve a script name or path without executing it",
-        .hint = "<name-or-path>",
-        .func = &cmd_which,
-    };
-    err = esp_console_cmd_register(&which_command);
+    err = shell_script_resolve_register_cmd();
     if (err != ESP_OK)
     {
         return err;
     }
 
-    load_path_config();
-    ESP_LOGI(TAG, "Script path ready (%u configured director%s)", (unsigned)s_path_count,
-             s_path_count == 1 ? "y" : "ies");
+    shell_script_path_load_config();
+    ESP_LOGI(TAG, "Script path ready (%u configured director%s)", (unsigned)shell_script_path_count(),
+             shell_script_path_count() == 1 ? "y" : "ies");
     return ESP_OK;
 }
