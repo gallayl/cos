@@ -2,6 +2,8 @@ idf_component_register(
     SRCS "src/shell.c"
          "src/shell_alias.c"
          "src/shell_script.c"
+         "src/shell_script_path.c"
+         "src/shell_script_resolve.c"
          "src/shell_redirection.c"
          "src/shell_input.c"
          "src/shell_keyparse.c"
