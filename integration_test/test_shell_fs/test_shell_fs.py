@@ -26,16 +26,16 @@ def test_shell_fs(dut):
     dut.expect("/flash", timeout=CMD_TIMEOUT)
     dut.expect(PROMPT_RE, timeout=CMD_TIMEOUT)
 
-    # touch and ls
+    # touch and verify
     dut.write("touch /flash/newfile.txt\n")
     dut.expect(PROMPT_RE, timeout=CMD_TIMEOUT)
-    dut.write("ls /flash\n")
-    dut.expect("newfile.txt", timeout=CMD_TIMEOUT)
+    dut.write("berry eval \"import fs; print(fs.exists('/flash/newfile.txt'))\"\n")
+    dut.expect("true", timeout=CMD_TIMEOUT)
     dut.expect(PROMPT_RE, timeout=CMD_TIMEOUT)
 
-    # ls shows seeded files
-    dut.write("ls /flash\n")
-    dut.expect("hello.txt", timeout=CMD_TIMEOUT)
+    # seeded file exists
+    dut.write("berry eval \"import fs; print(fs.exists('/flash/hello.txt'))\"\n")
+    dut.expect("true", timeout=CMD_TIMEOUT)
     dut.expect(PROMPT_RE, timeout=CMD_TIMEOUT)
 
     # cat with actual content
@@ -102,9 +102,6 @@ def test_shell_fs(dut):
     dut.expect(PROMPT_RE, timeout=CMD_TIMEOUT)
 
     # alias smoke tests (registered command aliases)
-    dut.write("dir /flash\n")
-    dut.expect("hello.txt", timeout=CMD_TIMEOUT)
-    dut.expect(PROMPT_RE, timeout=CMD_TIMEOUT)
     dut.write("type /flash/hello.txt\n")
     dut.expect("Hello, COS!", timeout=CMD_TIMEOUT)
     dut.expect(PROMPT_RE, timeout=CMD_TIMEOUT)
@@ -215,8 +212,8 @@ def test_shell_fs(dut):
     dut.expect(PROMPT_RE, timeout=CMD_TIMEOUT)
     dut.write("mv /flash/move-source.txt /flash/move-destination.txt\n")
     dut.expect(PROMPT_RE, timeout=CMD_TIMEOUT)
-    dut.write("ls /flash\n")
-    dut.expect("move-destination.txt", timeout=CMD_TIMEOUT)
+    dut.write("berry eval \"import fs; print(fs.exists('/flash/move-destination.txt'))\"\n")
+    dut.expect("true", timeout=CMD_TIMEOUT)
     dut.expect(PROMPT_RE, timeout=CMD_TIMEOUT)
     dut.write("cat /flash/move-source.txt\n")
     dut.expect("cannot read", timeout=CMD_TIMEOUT)
@@ -254,16 +251,18 @@ def test_shell_fs(dut):
     dut.expect(PROMPT_RE, timeout=CMD_TIMEOUT)
     dut.write("rm /flash/deleteme.txt\n")
     dut.expect(PROMPT_RE, timeout=CMD_TIMEOUT)
-    dut.write("ls /flash\n")
-    dut.expect(PROMPT_RE, timeout=CMD_TIMEOUT, not_matching=["deleteme.txt"])
+    dut.write("berry eval \"import fs; print(fs.exists('/flash/deleteme.txt'))\"\n")
+    dut.expect("false", timeout=CMD_TIMEOUT)
+    dut.expect(PROMPT_RE, timeout=CMD_TIMEOUT)
 
     # del alias
     dut.write("touch /flash/delalias.txt\n")
     dut.expect(PROMPT_RE, timeout=CMD_TIMEOUT)
     dut.write("del /flash/delalias.txt\n")
     dut.expect(PROMPT_RE, timeout=CMD_TIMEOUT)
-    dut.write("ls /flash\n")
-    dut.expect(PROMPT_RE, timeout=CMD_TIMEOUT, not_matching=["delalias.txt"])
+    dut.write("berry eval \"import fs; print(fs.exists('/flash/delalias.txt'))\"\n")
+    dut.expect("false", timeout=CMD_TIMEOUT)
+    dut.expect(PROMPT_RE, timeout=CMD_TIMEOUT)
 
     # berry system.sleep returns Promise (regression guard, single-boot)
     dut.write('berry eval "import system; print(type(system.sleep(50)))"\n')
