@@ -1,0 +1,30 @@
+# hw_console_session log
+# time=2026-12-03 17:45:49.098
+# port=COM3 baud=115200
+# commands=5
+
+[2026-12-03 17:45:50.470] TX berry eval "import http; import global; global.s=http.create_server(); print('CREATED')"
+[2026-12-03 17:45:51.831] RX berry eval "import http; import global; global.s=http.create_server(); print('CREATED')"
+[2026-12-03 17:45:51.831] RX CREATED
+[2026-12-03 17:45:51.831] RX COS/flash> 
+[2026-12-03 17:45:51.831] TX berry eval "import http; import global; http.get(global.s,'/ping',def(req,res) http.res_json(res,{'ok':true}) end); print('ROUTE')"
+[2026-12-03 17:45:53.206] RX berry eval "import http; import global; http.get(global.s,'/ping',def(req,res) http.res_json(res,{'ok':true}) end); print('ROUT
+[2026-12-03 17:45:53.206] RX E (188513) berry: shell: shell:1: unfinished string
+[2026-12-03 17:45:53.206] RX berry: execution failed (ESP_FAIL)
+[2026-12-03 17:45:53.206] RX COS/flash> 
+[2026-12-03 17:45:53.220] TX berry eval "import http; import global; http.post(global.s,'/echo',def(req,res) http.res_status(res,200); http.res_json(res,req.json) end); print('ECHO')"
+[2026-12-03 17:45:54.583] RX berry eval "import http; import global; http.post(global.s,'/echo',def(req,res) http.res_status(res,200); http.res_json(res,req
+[2026-12-03 17:45:54.583] RX E (189893) berry: shell: shell:1: expected ')' before 'EOS'
+[2026-12-03 17:45:54.583] RX berry: execution failed (ESP_FAIL)
+[2026-12-03 17:45:54.583] RX COS/flash> 
+[2026-12-03 17:45:54.583] TX berry eval "import http; import global; http.listen(global.s,8081,'0.0.0.0'); print('LISTEN_OK')"
+[2026-12-03 17:45:55.943] RX berry eval "import http; import global; http.listen(global.s,8081,'0.0.0.0'); print('LISTEN_OK')"
+[2026-12-03 17:45:55.943] RX LISTEN_OK
+[2026-12-03 17:45:55.943] RX COS/flash> 
+[2026-12-03 17:45:55.943] TX berry eval "import http; var s2=http.create_server(); try http.listen(s2,80,'0.0.0.0'); print('MISS') except .. as e print('COLLISION:'+str(e)) end; http.close(s2)"
+[2026-12-03 17:45:57.302] RX berry eval "import http; var s2=http.create_server(); try http.listen(s2,80,'0.0.0.0'); print('MISS') except .. as e print('COL
+[2026-12-03 17:45:57.302] RX E (192623) berry: shell: shell:1: unfinished string
+[2026-12-03 17:45:57.302] RX berry: execution failed (ESP_FAIL)
+[2026-12-03 17:45:57.302] RX COS/flash> 
+
+# end=2026-12-03 17:45:57.538 status=0

@@ -1,0 +1,3 @@
+mem
+berry eval "var sc=http.create_server(); try http.listen(sc,80); except .. as e print('COLL:'+str(e)); end; print('C2')"
+berry eval "try http.close(sc); except .. as e print('E:'+str(e)); end; print('C3')"

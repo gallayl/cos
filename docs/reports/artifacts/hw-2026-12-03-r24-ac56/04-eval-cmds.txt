@@ -1,0 +1,2 @@
+berry eval "import http; print('HTTP_OK')"
+berry app

@@ -1,7 +1,7 @@
 # R22 M3 — `light` command-script migration hardware validation
 
 - **ID:** r22-m3-light-hardware-validation
-- **Status:** needs-clarification
+- **Status:** needs-clarification (blocked by prerequisite: hardware/session unavailable; no unanswered user questions)
 - **Created:** 2026-11-15
 - **Source/links:** [`plan/2026-11-12-berry-command-script-migrations.md`](../2026-11-12-berry-command-script-migrations.md) (M3, in progress/validation pending), [`plan/consolidated-improvement-plan.md`](../consolidated-improvement-plan.md) (R22), [`reports/2026-11-15-r22-m3-light-hardware-validation.md`](../../reports/2026-11-15-r22-m3-light-hardware-validation.md), code: `components/berry_lang/src/berry_light.cpp`, `storage/{ts,flash_data}/scripts/light.*`
 - **Approval:** pending (ready/pre-approved asked after feature specification; clarification decisions recorded 2026-11-20)

@@ -1,0 +1,3 @@
+berry gc
+berry eval "import http; s=http.create_server(); http.get(s,'/p',def(r,q,n) q.send('ok') end); print(http.listen(s,8081))"
+berry gc

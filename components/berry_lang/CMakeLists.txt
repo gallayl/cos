@@ -81,6 +81,7 @@ idf_component_register(
         "src/be_port.c"
         "src/berry_ui.cpp"
         "src/berry_runtime.cpp"
+        "src/berry_fs.cpp"
         "src/berry_network.cpp"
         "src/berry_system.cpp"
         "src/berry_light.cpp"

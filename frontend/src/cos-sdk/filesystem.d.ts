@@ -159,6 +159,22 @@ declare global {
      */
     function size(path: string): FileSize | FileError;
 
+    /**
+     * Create a directory. The parent directory must already exist.
+     *
+     * @param path Directory path.
+     * @returns `true` when the directory is created. Otherwise an ESP-IDF error name.
+     */
+    function mkdir(path: string): true | string;
+
+    /**
+     * Remove a file or an empty directory.
+     *
+     * @param path File or directory path.
+     * @returns `true` when the path is removed. Otherwise an ESP-IDF error name.
+     */
+    function remove(path: string): true | string;
+
     /** Filesystem/storage usage information (flash and SD card). */
     interface StorageInfo {
       /** Total bytes on the internal flash (LittleFS). */

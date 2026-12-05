@@ -1,0 +1,17 @@
+# hw_console_session log
+# time=2026-12-03 17:45:05.421
+# port=COM3 baud=115200
+# commands=2
+
+[2026-12-03 17:45:06.791] TX berry eval "import http; global._r24_s = http.create_server(); http.post(global._r24_s,'/echo',def(req,res) var b=req.json; if b==nil && str(req.text)!='null' http.res_status(res,400); http.res_json(res,{'error':'bad json'}); return end; http.res_status(res,200); if b!=nil http.res_json(res,b) else http.res_set(res,'Content-Type','application/json'); http.res_send(res,'null') end end); http.listen(global._r24_s,8081,'0.0.0.0'); print('LISTEN_OK')"
+[2026-12-03 17:45:08.169] RX berry eval "import http; global._r24_s = http.create_server(); http.post(global._r24_s,'/echo',def(req,res) var b=req.json; if 
+[2026-12-03 17:45:08.169] RX E (143473) berry: shell: shell:1: 'global' undeclared (first use in this function)
+[2026-12-03 17:45:08.169] RX berry: execution failed (ESP_FAIL)
+[2026-12-03 17:45:08.169] RX COS/flash> 
+[2026-12-03 17:45:08.172] TX berry eval "import http; var s2=http.create_server(); try http.listen(s2,80,'0.0.0.0'); print('COLLISION_MISS') except .. as e print('COLLISION_OK:'+str(e)) end; http.close(s2)"
+[2026-12-03 17:45:09.624] RX berry eval "import http; var s2=http.create_server(); try http.listen(s2,80,'0.0.0.0'); print('COLLISION_MISS') except .. as e 
+[2026-12-03 17:45:09.624] RX E (144843) berry: shell: shell:1: expected 'class' before 'EOS'
+[2026-12-03 17:45:09.624] RX berry: execution failed (ESP_FAIL)
+[2026-12-03 17:45:09.624] RX COS/flash> 
+
+# end=2026-12-03 17:45:09.860 status=0

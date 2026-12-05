@@ -109,7 +109,7 @@ export const cosNativeModules: readonly NativeModuleInventory[] = [
   },
   {
     module: 'fs',
-    source: 'components/berry_lang/src/berry_runtime.cpp',
+    source: 'components/berry_lang/src/berry_fs.cpp',
     globalNamespace: 'fs',
     specifiers: ['@cos/fs', '@cos/filesystem', '@berry/fs', '@berry/filesystem'],
     bindings: [
@@ -123,6 +123,8 @@ export const cosNativeModules: readonly NativeModuleInventory[] = [
       { kind: 'function', name: 'is_dir' },
       { kind: 'function', name: 'is_file' },
       { kind: 'function', name: 'size' },
+      { kind: 'function', name: 'mkdir' },
+      { kind: 'function', name: 'remove' },
       { kind: 'function', name: 'storage_info' },
     ],
   },

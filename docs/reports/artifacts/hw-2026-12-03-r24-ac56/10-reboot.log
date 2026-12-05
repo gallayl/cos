@@ -1,0 +1,108 @@
+# hw_console_session log
+# time=2026-12-03 17:48:23.440
+# port=COM3 baud=115200
+# commands=2
+
+[2026-12-03 17:48:26.117] RX I (712) cpu_start: Multicore app
+[2026-12-03 17:48:26.117] RX I (720) cpu_start: GPIO 3 and 1 are used as console UART I/O pins
+[2026-12-03 17:48:26.117] RX I (720) cpu_start: Pro cpu start user code
+[2026-12-03 17:48:26.117] RX I (720) cpu_start: cpu freq: 160000000 Hz
+[2026-12-03 17:48:26.117] RX I (722) app_init: Application information:
+[2026-12-03 17:48:26.117] RX I (726) app_init: Project name:     cos
+[2026-12-03 17:48:26.117] RX I (730) app_init: App version:      329b440
+[2026-12-03 17:48:26.117] RX I (733) app_init: Compile time:     Dec  3 2026 17:34:27
+[2026-12-03 17:48:26.117] RX I (738) app_init: ELF file SHA256:  d842d0751...
+[2026-12-03 17:48:26.117] RX I (743) app_init: ESP-IDF:          v6.1
+[2026-12-03 17:48:26.117] RX I (746) efuse_init: Min chip rev:     v0.0
+[2026-12-03 17:48:26.117] RX I (750) efuse_init: Max chip rev:     v3.99 
+[2026-12-03 17:48:26.117] RX I (754) efuse_init: Chip rev:         v3.1
+[2026-12-03 17:48:26.117] RX I (758) heap_init: Initializing. RAM available for dynamic allocation:
+[2026-12-03 17:48:26.117] RX I (764) heap_init: At 3FFAFF10 len 000000F0 (0 KiB): DRAM
+[2026-12-03 17:48:26.117] RX I (769) heap_init: At 3FFB6388 len 00001C78 (7 KiB): DRAM
+[2026-12-03 17:48:26.117] RX I (775) heap_init: At 3FFB9A20 len 00004108 (16 KiB): DRAM
+[2026-12-03 17:48:26.117] RX I (780) heap_init: At 3FFD37E8 len 0000C818 (50 KiB): DRAM
+[2026-12-03 17:48:26.117] RX I (785) heap_init: At 3FFE0440 len 00003AE0 (14 KiB): D/IRAM
+[2026-12-03 17:48:26.117] RX I (790) heap_init: At 3FFE4350 len 0001BCB0 (111 KiB): D/IRAM
+[2026-12-03 17:48:26.117] RX I (796) heap_init: At 40097ADC len 00008524 (33 KiB): IRAM
+[2026-12-03 17:48:26.117] RX I (803) spi_flash: detected chip: boya
+[2026-12-03 17:48:26.117] RX I (805) spi_flash: flash io: dio
+[2026-12-03 17:48:26.117] RX I (809) coexist: coex firmware version: a830d28
+[2026-12-03 17:48:26.117] RX I (813) main_task: Started on CPU0
+[2026-12-03 17:48:26.117] RX I (813) main_task: Calling app_main()
+[2026-12-03 17:48:26.117] RX I (863) boot_profile: Stored boot profile: default (effective: default)
+[2026-12-03 17:48:26.117] RX I (863) main: COS starting up (boot profile: effective=default, next=default)
+[2026-12-03 17:48:26.117] RX I (1173) display: Display initialized (240x320)
+[2026-12-03 17:48:26.117] RX I (1173) cal_cmd: Registered 'calibrate' command
+[2026-12-03 17:48:26.117] RX I (1173) cal_storage: Loaded calibration for rotation 0
+[2026-12-03 17:48:26.117] RX I (1173) calibration: Calibration applied for rotation 0
+[2026-12-03 17:48:26.117] RX I (1183) light_sensor: Light sensor initialized
+[2026-12-03 17:48:26.117] RX I (1183) rgb_led: No saved color, defaulting to off
+[2026-12-03 17:48:26.117] RX I (1183) rgb_led_cmd: Registered 'led' command
+[2026-12-03 17:48:26.117] RX I (1193) rgb_led: RGB LED initialized (color 0,0,0)
+[2026-12-03 17:48:26.117] RX I (1193) cal_storage: Loaded calibration for rotation 3
+[2026-12-03 17:48:26.117] RX I (1203) calibration: Calibration applied for rotation 3
+[2026-12-03 17:48:26.117] RX I (1203) brightness_cmd: Registered 'screen' command
+[2026-12-03 17:48:26.117] RX I (1213) brightness: Brightness initialized (level=128, mode=manual, rotation=3)
+[2026-12-03 17:48:26.117] RX COS/flash> 
+[2026-12-03 17:48:26.117] TX wifi status
+[2026-12-03 17:48:27.155] RX wifi status
+[2026-12-03 17:48:27.155] RX Service: started
+[2026-12-03 17:48:27.155] RX User enabled (persisted): yes
+[2026-12-03 17:48:27.155] RX Boot profile: allowed
+[2026-12-03 17:48:27.155] RX Effective: enabled
+[2026-12-03 17:48:27.155] RX Mode:    AP+STA
+[2026-12-03 17:48:27.155] RX AP IP:   192.168.4.1
+[2026-12-03 17:48:27.155] RX STA:     mordor
+[2026-12-03 17:48:27.155] RX STA IP:  (not connected)
+[2026-12-03 17:48:27.155] RX MAC:     34:5F:45:AA:CF:40
+[2026-12-03 17:48:27.155] RX COS/flash> 
+[2026-12-03 17:48:27.155] TX svc_mem
+[2026-12-03 17:48:28.347] RX svc_mem
+[2026-12-03 17:48:28.347] RX svc_mem (service memory/budget snapshot, on-demand)
+[2026-12-03 17:48:28.347] RX Units: bytes unless noted. n/a/unknown/unsupported values are reported explicitly.
+[2026-12-03 17:48:28.347] RX 
+[2026-12-03 17:48:28.347] RX [system_heap] System heap
+[2026-12-03 17:48:28.347] RX   default_free: 38400 bytes
+[2026-12-03 17:48:28.347] RX   default_min_free: 36704 bytes
+[2026-12-03 17:48:28.347] RX   default_largest_block: 36864 bytes
+[2026-12-03 17:48:28.347] RX   internal_free: 38400 bytes
+[2026-12-03 17:48:28.347] RX   internal_min_free: 36704 bytes
+[2026-12-03 17:48:28.347] RX   internal_largest_block: 36864 bytes
+[2026-12-03 17:48:28.347] RX 
+[2026-12-03 17:48:28.347] RX [berry_runtime] Berry runtime (state=uninitialized)
+[2026-12-03 17:48:28.347] RX   initialized: false
+[2026-12-03 17:48:28.347] RX   gc_managed: 0 bytes
+[2026-12-03 17:48:28.347] RX   gc_step_rate: 200
+[2026-12-03 17:48:28.347] RX   heap_free: 38400 bytes
+[2026-12-03 17:48:28.347] RX   heap_min_free: 36704 bytes
+[2026-12-03 17:48:28.347] RX   heap_largest_block: 36864 bytes
+[2026-12-03 17:48:28.347] RX   internal_free: 71656 bytes
+[2026-12-03 17:48:28.347] RX   internal_min_free: 69928 bytes
+[2026-12-03 17:48:28.347] RX   internal_largest_block: 36864 bytes
+[2026-12-03 17:48:28.347] RX 
+[2026-12-03 17:48:28.347] RX [network_http] Network/HTTP worker (state=idle)
+[2026-12-03 17:48:28.347] RX   worker_stack_cfg: 6144 bytes
+[2026-12-03 17:48:28.347] RX   worker_stack_hwm: n/a (no sample yet)
+[2026-12-03 17:48:28.347] RX   worker_stack_unit: 1 bytes/unit
+[2026-12-03 17:48:28.347] RX   worker_hwm_available: false
+[2026-12-03 17:48:28.347] RX   notes: bounded body/buffer limits per network.h (e.g. NETWORK_HTTP_BODY_MAX=2048)
+[2026-12-03 17:48:28.347] RX 
+[2026-12-03 17:48:28.347] RX [wifi] Wi-Fi (state=connected)
+[2026-12-03 17:48:28.347] RX   metrics: n/a (no cheap per-subsystem heap counters exposed; ESP-IDF reclaimability limited)
+[2026-12-03 17:48:28.347] RX 
+[2026-12-03 17:48:28.347] RX [bluetooth] Bluetooth (state=running)
+[2026-12-03 17:48:28.347] RX   metrics: n/a (no cheap scan/buffer/task counters exposed)
+[2026-12-03 17:48:28.347] RX 
+[2026-12-03 17:48:28.347] RX [text_console] Text console (state=unknown)
+[2026-12-03 17:48:28.347] RX   cols: unknown (not exposed)
+[2026-12-03 17:48:28.347] RX   rows: unknown (not exposed)
+[2026-12-03 17:48:28.347] RX   font_size: unknown (not exposed)
+[2026-12-03 17:48:28.347] RX   notes: task stack/HWM and buffer capacities not exposed as cheap accessors; semantics follow text_console lifecycle plan
+[2026-12-03 17:48:28.347] RX 
+[2026-12-03 17:48:28.347] RX [shell_input] Shell input (state=ready)
+[2026-12-03 17:48:28.347] RX   metrics: n/a (stack/HWM and input buffer/queue sizes not exposed as cheap accessors)
+[2026-12-03 17:48:28.347] RX 
+[2026-12-03 17:48:28.347] RX Limitations: on-demand snapshot only; point-in-time values; ESP-IDF resources may be non-reclaimable.
+[2026-12-03 17:48:28.347] RX COS/flash> 
+
+# end=2026-12-03 17:48:28.584 status=0

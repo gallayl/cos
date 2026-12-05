@@ -1,0 +1,5 @@
+wifi ap stop
+berry gc
+wifi status
+berry eval "import http; print(http.listen(s,8081))"
+berry gc

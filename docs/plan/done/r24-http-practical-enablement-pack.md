@@ -1,10 +1,11 @@
 # R24: @cos/http practical enablement pack (post-bounds lock)
 
 - **ID:** r24-http-practical-enablement-pack
-- **Status:** needs-clarification
+- **Status:** done (superseded/closed — scope already satisfied by existing R24 artifacts; no new implementation)
 - **Created:** 2026-11-18
-- **Source/links:** docs/plan/ready/r24-berry-script-http-server-api.md (v1 simple chat, separate user server); docs/plan/ready/http-upload-measure-and-lock.md; docs/plan/needs-clarification/http-upload-memory-bounds.md; docs/plan/consolidated-improvement-plan.md
-- **Approval:** pending (ready/pre-approved asked after feature specification)
+- **Closed:** 2026-12-04
+- **Source/links:** [`docs/plan/ready/r24-berry-script-http-server-api.md`](../ready/r24-berry-script-http-server-api.md) (v1 simple chat, separate user server); [`docs/plan/done/http-upload-measure-and-lock.md`](./http-upload-measure-and-lock.md); [`docs/plan/done/http-upload-memory-bounds.md`](./http-upload-memory-bounds.md); [`docs/plan/consolidated-improvement-plan.md`](../consolidated-improvement-plan.md)
+- **Approval:** User approved closure/supersede decision in chat on 2026-12-04 (clarify-feature, recommended option). No implementation/PR approval granted (none needed).
 
 ## Summary
 Practical enablement pack for `@cos/http` (R24 v1) delivered **after** http-upload bounds are locked/recorded and R24 v1 is implemented/landed (or clearly in-flight with agreed coupling): reference examples, an operational guide, and **no** static-file helper in this pack. Goal: make R24 v1 usable/documented for small LAN tools on ESP32 without scope creep.
@@ -48,9 +49,17 @@ Practical enablement pack for `@cos/http` (R24 v1) delivered **after** http-uplo
 - Scope creep risk; keep pack to the two examples + guide + links.
 
 ## Open questions / blockers
-- **Blockers (must be resolved before implementation):** (a) http-upload M1/locked contract not yet recorded/fulfilled per prerequisites; (b) R24 v1 not implemented/landed (or coupling not agreed). Track status in this item and linked plan docs.
-- None of the original scoping questions remain open (decisions recorded 2026-11-18: 1A, 2A, 3A, 4A). New questions may arise when R24 v1 APIs/examples are finalized.
+- None. Item closed/superseded by user decision (2026-12-04).
+
+## Closure (2026-12-04)
+- **Decision:** Supersede/close (user-approved in chat). No remaining delta justified as a separate item.
+- **Evidence (already delivered by R24):**
+  - Examples: `storage/ts/apps/http_echo.ts` and `storage/ts/apps/http_chat.ts` (compiled artifacts `storage/flash_data/apps/http_echo.be`, `storage/flash_data/apps/http_chat.be` present in repo).
+  - Operational/limits guide: [`docs/reports/2026-12-03-r24-http-server-usage-limits.md`](../../reports/2026-12-03-r24-http-server-usage-limits.md) (usage, limits, LAN/no-auth warnings, known limitations/blockers, validation evidence).
+  - R24 spec/status: [`docs/plan/ready/r24-berry-script-http-server-api.md`](../ready/r24-berry-script-http-server-api.md).
+- **Notes:** R24 itself remains in `ready/` with open blockers (H2, AC56 HW validation, etc.); this closure does not claim R24 is complete. Any future concrete gap (new CRUD example, guide promotion to `docs/`) should be a new small clarified item.
 
 ## Progress / evidence
 - 2026-11-18: created from analysis of ready/done features (proposed as new feature idea 3).
 - 2026-11-18 (clarify-feature): reviewed R24 ready spec and upload-bounds items. User choices: two examples (JSON CRUD-mock + chat refinements), static-file helper out of scope, operational guide as user-facing `docs/` page linked from R24 item, enforce prerequisite gate (upload lock + R24 v1 readiness) before implementation; drafting structure allowed only if non-misleading. Item remains **needs-clarification** due to active blockers until prerequisites satisfied (not implementable now).
+- 2026-12-04 (clarify-feature): re-reviewed against current repo state. Blocker (a) resolved (upload bounds done/locked). R24 v1 still not spec-complete (ready, PR #121 HW-blocked AC56/H2). Existing delivered artifacts already cover much of this pack: `storage/ts/apps/http_echo.ts`, `storage/ts/apps/http_chat.ts`, compiled `.be` artifacts, and `docs/reports/2026-12-03-r24-http-server-usage-limits.md`. User chose **Supersede/close (Recommended)**. Item closed as superseded with evidence; moved to `docs/plan/done/`.

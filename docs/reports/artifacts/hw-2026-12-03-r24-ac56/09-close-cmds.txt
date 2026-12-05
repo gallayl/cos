@@ -1,0 +1,2 @@
+berry eval "import http,global; http.close(global.s); print('CLOSED')"
+svc_mem

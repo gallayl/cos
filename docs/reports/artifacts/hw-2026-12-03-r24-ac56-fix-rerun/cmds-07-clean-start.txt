@@ -1,0 +1,8 @@
+mem
+wifi status
+berry eval "s=http.create_server()"
+berry eval "http.get(s,'/ping',def(r,q,n) q.send('pong') end)"
+berry eval "http.post(s,'/echo',def(r,q,n) q.json(r.json) end)"
+berry eval "print(http.listen(s,8081))"
+mem
+wifi status

@@ -263,4 +263,9 @@ def test_shell_fs(dut):
     dut.write("del /flash/delalias.txt\n")
     dut.expect(PROMPT_RE, timeout=CMD_TIMEOUT)
     dut.write("ls /flash\n")
-    dut.expect(PROMPT_RE, timeout=CMD_TIMEOUT, not_matching=["delalias.txt"])
+    dut.expect(PROMPT_RE, timeout=CMD_TIMEOUT, not_matching=["delalias.txt"])
+
+    # berry system.sleep returns Promise (regression guard, single-boot)
+    dut.write('berry eval "import system; print(type(system.sleep(50)))"\n')
+    dut.expect("instance", timeout=CMD_TIMEOUT)
+    dut.expect(PROMPT_RE, timeout=CMD_TIMEOUT)

@@ -1,0 +1,34 @@
+# hw_console_session log
+# time=2026-12-03 21:04:22.846
+# port=COM3 baud=115200
+# commands=3
+
+[2026-12-03 21:04:23.828] TX berry gc
+[2026-12-03 21:04:24.895] RX berry gc
+[2026-12-03 21:04:24.895] RX Berry GC: before=10531 after=8852 reclaimed=1679 bytes
+[2026-12-03 21:04:24.895] RX Berry memory profile (R2/R5/R8)
+[2026-12-03 21:04:24.895] RX   Default heap:  free=15536 min=1076 total=219760 largest=8192
+[2026-12-03 21:04:24.895] RX   Internal heap: free=15536 min=1076 total=219760 largest=8192
+[2026-12-03 21:04:24.895] RX   Berry GC:      initialized=yes managed=8852 bytes step_rate=200
+[2026-12-03 21:04:24.895] RX   Heap snapshot: free=15536 min=1076 largest=8192 internal_free=48792 internal_min=34300 internal_largest=32768
+[2026-12-03 21:04:24.895] RX   Async:         timers=0 microtasks=0
+[2026-12-03 21:04:24.895] RX   HTTP worker:   not started (cfg=6144 unit=1)
+[2026-12-03 21:04:24.895] RX COS/flash> 
+[2026-12-03 21:04:24.908] TX berry eval "import http; s=http.create_server(); http.get(s,'/p',def(r,q,n) q.send('ok') end); print(http.listen(s,8081))"
+[2026-12-03 21:04:25.889] RX berry eval "import http; s=http.create_server(); http.get(s,'/p',def(r,q,n) q.send('ok') end); print(http.listen(s,8081))"
+[2026-12-03 21:04:25.889] RX E (46853) berry: shell: insufficient heap to start server (free_8bit=13828 largest_8bit=8192, need free>=40960 largest>=32768)
+[2026-12-03 21:04:25.889] RX berry: execution failed (ESP_FAIL)
+[2026-12-03 21:04:25.889] RX COS/flash> 
+[2026-12-03 21:04:25.889] TX berry gc
+[2026-12-03 21:04:26.802] RX berry gc
+[2026-12-03 21:04:26.802] RX Berry GC: before=10689 after=10033 reclaimed=656 bytes
+[2026-12-03 21:04:26.802] RX Berry memory profile (R2/R5/R8)
+[2026-12-03 21:04:26.802] RX   Default heap:  free=14204 min=1076 total=219760 largest=8192
+[2026-12-03 21:04:26.802] RX   Internal heap: free=14204 min=1076 total=219760 largest=8192
+[2026-12-03 21:04:26.802] RX   Berry GC:      initialized=yes managed=10033 bytes step_rate=200
+[2026-12-03 21:04:26.802] RX   Heap snapshot: free=14204 min=1076 largest=8192 internal_free=47460 internal_min=34300 internal_largest=32768
+[2026-12-03 21:04:26.802] RX   Async:         timers=0 microtasks=0
+[2026-12-03 21:04:26.802] RX   HTTP worker:   not started (cfg=6144 unit=1)
+[2026-12-03 21:04:26.802] RX COS/flash> 
+
+# end=2026-12-03 21:04:27.039 status=0

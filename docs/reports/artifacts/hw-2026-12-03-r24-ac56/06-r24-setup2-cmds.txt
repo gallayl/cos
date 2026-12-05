@@ -1,0 +1,5 @@
+berry eval "import http; import global; global.s=http.create_server(); print('CREATED')"
+berry eval "import http; import global; http.get(global.s,'/ping',def(req,res) http.res_json(res,{'ok':true}) end); print('ROUTE')"
+berry eval "import http; import global; http.post(global.s,'/echo',def(req,res) http.res_status(res,200); http.res_json(res,req.json) end); print('ECHO')"
+berry eval "import http; import global; http.listen(global.s,8081,'0.0.0.0'); print('LISTEN_OK')"
+berry eval "import http; var s2=http.create_server(); try http.listen(s2,80,'0.0.0.0'); print('MISS') except .. as e print('COLLISION:'+str(e)) end; http.close(s2)"

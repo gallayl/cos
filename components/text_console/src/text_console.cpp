@@ -11,6 +11,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
+#include <sys/reent.h>
 
 static const char *const TAG = "text_console";
 
@@ -38,6 +39,7 @@ static int s_touch_last_y = 0;
 static int s_touch_remainder = 0;
 
 static FILE *s_original_stdout;
+static FILE *s_tee;
 static text_console_log_level_t s_log_level = TEXT_CONSOLE_LOG_WARN;
 static text_console_output_listener_t s_output_listener = nullptr;
 static void *s_output_listener_context = nullptr;
@@ -114,7 +116,6 @@ static void render_dirty(void)
     }
 
     uint64_t dirty = s_buf.dirty_rows;
-
     while (dirty)
     {
         const int r = __builtin_ctzll(dirty);
@@ -172,10 +173,22 @@ static void render_task(void *arg)
 
         if (!s_initialized)
         {
-            continue;
+            s_render_task = NULL;
+            vTaskDelete(NULL);
+            return;
         }
 
-        if (xSemaphoreTake(s_mutex, pdMS_TO_TICKS(50)) == pdTRUE)
+        if (s_tee != NULL && stdout == s_original_stdout)
+        {
+            stdout = s_tee;
+            stderr = s_tee;
+#if defined(_GLOBAL_REENT) && !defined(_REENT_THREAD_LOCAL)
+            _GLOBAL_REENT->_stdout = s_tee;
+            _GLOBAL_REENT->_stderr = s_tee;
+#endif
+        }
+
+        if (s_mutex != NULL && xSemaphoreTake(s_mutex, pdMS_TO_TICKS(50)) == pdTRUE)
         {
             if (s_screen_visible)
             {
@@ -230,7 +243,7 @@ static ssize_t stdout_write_hook(void *cookie, const char *buf, size_t size)
 
     bool history_allocation_failed = false;
     bool should_notify_render = false;
-    if (s_initialized && s_mutex != NULL && xSemaphoreTake(s_mutex, pdMS_TO_TICKS(50)) == pdTRUE)
+    if (s_initialized && s_mutex != NULL && xSemaphoreTake(s_mutex, pdMS_TO_TICKS(100)) == pdTRUE)
     {
         text_buffer_write(&s_buf, buf, size);
         history_allocation_failed = text_buffer_take_scrollback_allocation_failure(&s_buf);
@@ -413,7 +426,13 @@ extern "C" esp_err_t text_console_init(void)
         /* Both must be updated: `stdout` is the C global, but newlib's
            per-task _reent struct caches its own _stdout pointer. Tasks
            created before this point still reference the original fd. */
+        s_tee = tee;
         stdout = tee;
+        stderr = tee;
+#if defined(_GLOBAL_REENT) && !defined(_REENT_THREAD_LOCAL)
+        _GLOBAL_REENT->_stdout = tee;
+        _GLOBAL_REENT->_stderr = tee;
+#endif
     }
     else
     {
@@ -447,6 +466,7 @@ extern "C" esp_err_t text_console_set_visible(bool visible)
         s_touch_active = false;
         s_touch_remainder = 0;
         text_buffer_set_scrollback_suspended(&s_buf, true);
+        display_release_text_row_sprite();
     }
     else
     {
@@ -480,21 +500,47 @@ extern "C" void text_console_deinit(void)
     s_output_listener = nullptr;
     s_output_listener_context = nullptr;
 
-    /* Restore stdout */
-    if (stdout != s_original_stdout)
+    TaskHandle_t render_task = s_render_task;
+    if (render_task != NULL)
     {
-        FILE *tee = stdout;
-        /* Mirror the init path: restore both the C global and newlib's
-           per-task _reent cache so all tasks pick up the change. */
-        stdout = s_original_stdout;
-        fclose(tee);
+        xTaskNotifyGive(render_task);
+        for (int i = 0; i < 50 && s_render_task != NULL; ++i)
+        {
+            vTaskDelay(pdMS_TO_TICKS(10));
+        }
+        if (s_render_task != NULL)
+        {
+            ESP_LOGW(TAG, "Render task did not exit cleanly, deleting");
+            vTaskDelete(s_render_task);
+            s_render_task = NULL;
+        }
     }
 
-    if (s_render_task != NULL)
+    /* Restore stdout after the render task has stopped touching the tee. */
+    if (s_tee != NULL)
     {
-        vTaskDelete(s_render_task);
-        s_render_task = NULL;
+        FILE *tee = s_tee;
+        if (stdout == tee)
+        {
+            stdout = s_original_stdout;
+        }
+        if (stderr == tee)
+        {
+            stderr = s_original_stdout;
+        }
+#if defined(_GLOBAL_REENT) && !defined(_REENT_THREAD_LOCAL)
+        if (_GLOBAL_REENT->_stdout == tee)
+        {
+            _GLOBAL_REENT->_stdout = s_original_stdout;
+        }
+        if (_GLOBAL_REENT->_stderr == tee)
+        {
+            _GLOBAL_REENT->_stderr = s_original_stdout;
+        }
+#endif
+        fclose(tee);
     }
+    s_tee = NULL;
 
     if (s_mutex != NULL)
     {
@@ -545,6 +591,7 @@ extern "C" esp_err_t text_console_release_scrollback(void)
         return ESP_ERR_TIMEOUT;
     }
     text_buffer_clear_scrollback(&s_buf);
+    display_release_text_row_sprite();
     xSemaphoreGive(s_mutex);
     return ESP_OK;
 }

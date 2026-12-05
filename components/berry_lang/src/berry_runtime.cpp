@@ -1,9 +1,19 @@
 #include "berry_runtime.h"
 
 #include "berry.h"
+#include "berry_bytecode_cache.h"
 #include "berry_internal.h"
 #include "berry_json_internal.h"
 #include "berry_source_buffer.h"
+#if BE_USE_BYTECODE_SAVER || BE_USE_BYTECODE_LOADER
+extern "C"
+{
+#include "be_bytecode.h"
+#include "be_exec.h"
+}
+#endif
+#include "berry_vm_helpers.h"
+#include <sys/stat.h>
 extern "C"
 {
 #include "be_gc.h"
@@ -60,19 +70,6 @@ char s_script_paths[SCRIPT_PATH_STACK][VFS_PATH_MAX];
 int s_script_depth = 0;
 char s_app_script[VFS_PATH_MAX];
 bool s_app_script_set = false;
-
-const char *current_script_path()
-{
-    if (s_script_depth > 0)
-    {
-        return s_script_paths[s_script_depth - 1];
-    }
-    if (s_app_script_set)
-    {
-        return s_app_script;
-    }
-    return nullptr;
-}
 
 void retain_app_script_path()
 {
@@ -315,100 +312,13 @@ int native_console_cancel_line(bvm *vm)
     be_return(vm);
 }
 
-void map_set_bool(bvm *vm, const char *key, bool value)
-{
-    be_pushstring(vm, key);
-    be_pushbool(vm, value ? 1 : 0);
-    be_data_insert(vm, -3);
-    be_pop(vm, 2);
-}
+// map_set_* helpers: berry_vm_helpers.h
 
-void map_set_string(bvm *vm, const char *key, const char *value)
-{
-    be_pushstring(vm, key);
-    be_pushstring(vm, value);
-    be_data_insert(vm, -3);
-    be_pop(vm, 2);
-}
+// push_fs_error moved to berry_fs.cpp
 
-void map_set_number(bvm *vm, const char *key, double value)
-{
-    be_pushstring(vm, key);
-    be_pushreal(vm, static_cast<breal>(value));
-    be_data_insert(vm, -3);
-    be_pop(vm, 2);
-}
+// path_has_prefix moved to berry_fs.cpp
 
-void map_set_int(bvm *vm, const char *key, bint value)
-{
-    be_pushstring(vm, key);
-    be_pushint(vm, value);
-    be_data_insert(vm, -3);
-    be_pop(vm, 2);
-}
-
-int push_fs_error(bvm *vm, esp_err_t err)
-{
-    be_newobject(vm, "map");
-    map_set_bool(vm, "ok", false);
-    map_set_string(vm, "error", esp_err_to_name(err));
-    be_pop(vm, 1);
-    be_return(vm);
-}
-
-bool path_has_prefix(const char *path)
-{
-    if (path == nullptr || path[0] == '\0')
-    {
-        return false;
-    }
-    if (path[0] == '/')
-    {
-        return true;
-    }
-    return path[0] == '.' && path[1] == '/';
-}
-
-bool read_script_path(bvm *vm, char *resolved, esp_err_t *error)
-{
-    if (be_top(vm) < 1 || !be_isstring(vm, 1))
-    {
-        *error = ESP_ERR_INVALID_ARG;
-        return false;
-    }
-
-    const char *path = be_tostring(vm, 1);
-    if (!path_has_prefix(path))
-    {
-        be_raise(vm, "value_error", "path must start with '/' or './'");
-    }
-
-    const esp_err_t composed = vfs_compose_script_path(current_script_path(), path, resolved, VFS_PATH_MAX);
-    if (composed == ESP_ERR_INVALID_STATE)
-    {
-        be_raise(vm, "value_error", "relative paths need a script file");
-    }
-    if (composed == ESP_ERR_INVALID_ARG)
-    {
-        be_raise(vm, "value_error", "path escapes the filesystem root");
-    }
-    if (composed == ESP_ERR_INVALID_SIZE)
-    {
-        be_raise(vm, "value_error", "path is too long");
-    }
-    if (composed != ESP_OK)
-    {
-        be_raise(vm, "value_error", "path must start with '/' or './'");
-    }
-    if (!vfs_is_virtual_path(resolved))
-    {
-        *error = ESP_ERR_INVALID_ARG;
-        return false;
-    }
-
-    *error = ESP_OK;
-    return true;
-}
+// read_script_path moved to berry_fs.cpp
 
 extern "C" bool berry_runtime_ensure_json(bvm *vm)
 {
@@ -428,18 +338,7 @@ extern "C" bool berry_runtime_ensure_json(bvm *vm)
     return true;
 }
 
-int push_write_status(bvm *vm, esp_err_t err)
-{
-    if (err == ESP_OK)
-    {
-        be_pushbool(vm, 1);
-    }
-    else
-    {
-        be_pushstring(vm, esp_err_to_name(err));
-    }
-    be_return(vm);
-}
+// push_write_status moved to berry_fs.cpp
 
 esp_err_t begin_console_callback(bvm *vm, int function_index, berry_console_read_key_fn_t start)
 {
@@ -772,376 +671,6 @@ int native_console_stdin(bvm *vm)
 
 extern "C" const char *shell_get_cwd(void);
 
-int native_fs_list(bvm *vm)
-{
-    char resolved[VFS_PATH_MAX];
-    esp_err_t path_error = ESP_OK;
-    if (!read_script_path(vm, resolved, &path_error))
-    {
-        return push_fs_error(vm, path_error);
-    }
-
-    static vfs_dir_entry_t entries[VFS_ENTRIES_MAX];
-    size_t count = 0;
-    const esp_err_t err = vfs_list_dir(resolved, entries, VFS_ENTRIES_MAX, &count);
-    be_newobject(vm, "map");
-    if (err != ESP_OK)
-    {
-        map_set_bool(vm, "ok", false);
-        map_set_string(vm, "error", esp_err_to_name(err));
-        be_pop(vm, 1);
-        be_return(vm);
-    }
-
-    map_set_bool(vm, "ok", true);
-    be_newobject(vm, "list");
-    for (size_t index = 0; index < count; ++index)
-    {
-        be_newobject(vm, "map");
-        map_set_string(vm, "name", entries[index].name);
-        map_set_number(vm, "size", static_cast<double>(entries[index].size));
-        map_set_bool(vm, "is_dir", entries[index].is_dir);
-        map_set_number(vm, "mtime", static_cast<double>(entries[index].mtime));
-        map_set_number(vm, "ctime", static_cast<double>(entries[index].ctime));
-        be_data_push(vm, -2);
-        be_pop(vm, 1);
-    }
-    be_pushstring(vm, "entries");
-    be_pushvalue(vm, -2);
-    be_data_insert(vm, -4);
-    be_pop(vm, 2);
-    map_set_number(vm, "count", static_cast<double>(count));
-    be_pop(vm, 1);
-    be_return(vm);
-}
-
-int native_fs_cwd(bvm *vm)
-{
-    if (be_top(vm) != 0)
-    {
-        be_raise(vm, "value_error", "fs.cwd() takes no arguments");
-        be_return(vm);
-    }
-
-    const char *cwd = shell_get_cwd();
-    be_pushstring(vm, cwd != nullptr ? cwd : "/");
-    be_return(vm);
-}
-
-int native_fs_read_text(bvm *vm)
-{
-    char resolved[VFS_PATH_MAX];
-    esp_err_t path_error = ESP_OK;
-    if (!read_script_path(vm, resolved, &path_error))
-    {
-        return push_fs_error(vm, path_error);
-    }
-
-    bool is_dir = false;
-    size_t file_size = 0;
-    esp_err_t err = vfs_stat(resolved, &is_dir, &file_size);
-    if (err != ESP_OK)
-    {
-        return push_fs_error(vm, err);
-    }
-    if (is_dir)
-    {
-        return push_fs_error(vm, ESP_ERR_INVALID_ARG);
-    }
-    if (file_size > SCRIPT_TEXT_MAX)
-    {
-        return push_fs_error(vm, ESP_ERR_INVALID_SIZE);
-    }
-
-    char *buffer = static_cast<char *>(std::malloc(file_size + 1));
-    if (buffer == nullptr)
-    {
-        return push_fs_error(vm, ESP_ERR_NO_MEM);
-    }
-
-    size_t bytes_read = 0;
-    err = file_size == 0 ? ESP_OK : vfs_read_file(resolved, buffer, file_size, &bytes_read);
-    if (err != ESP_OK || bytes_read != file_size || std::memchr(buffer, '\0', bytes_read) != nullptr)
-    {
-        std::free(buffer);
-        return push_fs_error(vm, err != ESP_OK ? err : ESP_ERR_INVALID_ARG);
-    }
-
-    buffer[bytes_read] = '\0';
-    be_newobject(vm, "map");
-    map_set_bool(vm, "ok", true);
-    map_set_string(vm, "text", buffer);
-    std::free(buffer);
-    be_pop(vm, 1);
-    be_return(vm);
-}
-
-int native_fs_write_text(bvm *vm)
-{
-    char resolved[VFS_PATH_MAX];
-    esp_err_t path_error = ESP_OK;
-    if (!read_script_path(vm, resolved, &path_error))
-    {
-        return push_write_status(vm, path_error);
-    }
-    if (be_top(vm) < 2 || !be_isstring(vm, 2))
-    {
-        return push_write_status(vm, ESP_ERR_INVALID_ARG);
-    }
-
-    const int length = be_strlen(vm, 2);
-    if (length < 0 || static_cast<size_t>(length) > SCRIPT_TEXT_MAX)
-    {
-        return push_write_status(vm, ESP_ERR_INVALID_SIZE);
-    }
-    const char *text = be_tostring(vm, 2);
-    if (text == nullptr)
-    {
-        return push_write_status(vm, ESP_ERR_INVALID_ARG);
-    }
-    return push_write_status(vm, vfs_write_file(resolved, text, static_cast<size_t>(length)));
-}
-
-int native_fs_read_json(bvm *vm)
-{
-    char resolved[VFS_PATH_MAX];
-    esp_err_t path_error = ESP_OK;
-    if (!read_script_path(vm, resolved, &path_error))
-    {
-        return push_fs_error(vm, path_error);
-    }
-
-    bool is_dir = false;
-    size_t file_size = 0;
-    esp_err_t err = vfs_stat(resolved, &is_dir, &file_size);
-    if (err != ESP_OK)
-    {
-        return push_fs_error(vm, err);
-    }
-    if (is_dir || file_size == 0)
-    {
-        return push_fs_error(vm, ESP_ERR_INVALID_ARG);
-    }
-    if (file_size > SCRIPT_TEXT_MAX)
-    {
-        return push_fs_error(vm, ESP_ERR_INVALID_SIZE);
-    }
-
-    char *buffer = static_cast<char *>(std::malloc(file_size + 1));
-    if (buffer == nullptr)
-    {
-        return push_fs_error(vm, ESP_ERR_NO_MEM);
-    }
-
-    size_t bytes_read = 0;
-    err = vfs_read_file(resolved, buffer, file_size, &bytes_read);
-    if (err != ESP_OK || bytes_read != file_size || std::memchr(buffer, '\0', bytes_read) != nullptr)
-    {
-        std::free(buffer);
-        return push_fs_error(vm, err != ESP_OK ? err : ESP_ERR_INVALID_ARG);
-    }
-
-    const char *begin = buffer;
-    const char *end = buffer + bytes_read;
-    while (begin < end && berry_json_whitespace(*begin))
-    {
-        ++begin;
-    }
-    while (end > begin && berry_json_whitespace(end[-1]))
-    {
-        --end;
-    }
-    const size_t trimmed_len = static_cast<size_t>(end - begin);
-    const bool json_null = trimmed_len == 4 && std::memcmp(begin, "null", 4) == 0;
-    if (trimmed_len == 0)
-    {
-        std::free(buffer);
-        return push_fs_error(vm, ESP_ERR_INVALID_ARG);
-    }
-
-    be_pushnstring(vm, begin, trimmed_len);
-    std::free(buffer);
-    const int source_index = be_absindex(vm, -1);
-    if (!berry_json_call_method(vm, "load", source_index))
-    {
-        be_remove(vm, source_index);
-        return push_fs_error(vm, ESP_FAIL);
-    }
-    if (be_isnil(vm, -1) && !json_null)
-    {
-        be_pop(vm, 2);
-        return push_fs_error(vm, ESP_ERR_INVALID_ARG);
-    }
-
-    const int value_index = be_absindex(vm, -1);
-    be_newobject(vm, "map");
-    map_set_bool(vm, "ok", true);
-    be_pushstring(vm, "value");
-    be_pushvalue(vm, value_index);
-    be_data_insert(vm, -3);
-    be_pop(vm, 2);
-    be_pop(vm, 1);
-    be_remove(vm, value_index);
-    be_remove(vm, source_index);
-    be_return(vm);
-}
-
-int native_fs_write_json(bvm *vm)
-{
-    char resolved[VFS_PATH_MAX];
-    esp_err_t path_error = ESP_OK;
-    if (!read_script_path(vm, resolved, &path_error))
-    {
-        return push_write_status(vm, path_error);
-    }
-    if (be_top(vm) < 2 || !berry_json_value(vm, 2))
-    {
-        return push_write_status(vm, ESP_ERR_INVALID_ARG);
-    }
-    if (!berry_json_call_method(vm, "dump", 2) || !be_isstring(vm, -1))
-    {
-        if (be_top(vm) > 2)
-        {
-            be_pop(vm, be_top(vm) - 2);
-        }
-        return push_write_status(vm, ESP_FAIL);
-    }
-
-    const int length = be_strlen(vm, -1);
-    const char *encoded = be_tostring(vm, -1);
-    if (length < 0 || encoded == nullptr || static_cast<size_t>(length) > SCRIPT_TEXT_MAX)
-    {
-        be_pop(vm, 1);
-        return push_write_status(vm, ESP_ERR_INVALID_SIZE);
-    }
-
-    const esp_err_t err = vfs_write_file(resolved, encoded, static_cast<size_t>(length));
-    be_pop(vm, 1);
-    return push_write_status(vm, err);
-}
-
-int native_fs_exists(bvm *vm)
-{
-    char resolved[VFS_PATH_MAX];
-    esp_err_t path_error = ESP_OK;
-    if (be_top(vm) < 1 || !be_isstring(vm, 1))
-    {
-        be_raise(vm, "value_error", "path must be a string");
-    }
-    if (!read_script_path(vm, resolved, &path_error))
-    {
-        (void)path_error;
-        be_pushbool(vm, 0);
-        be_return(vm);
-    }
-    be_pushbool(vm, vfs_exists(resolved) ? 1 : 0);
-    be_return(vm);
-}
-
-int native_fs_is_dir(bvm *vm)
-{
-    char resolved[VFS_PATH_MAX];
-    esp_err_t path_error = ESP_OK;
-    if (be_top(vm) < 1 || !be_isstring(vm, 1))
-    {
-        be_raise(vm, "value_error", "path must be a string");
-    }
-    if (!read_script_path(vm, resolved, &path_error))
-    {
-        (void)path_error;
-        be_pushbool(vm, 0);
-        be_return(vm);
-    }
-    be_pushbool(vm, vfs_is_directory(resolved) ? 1 : 0);
-    be_return(vm);
-}
-
-int native_fs_is_file(bvm *vm)
-{
-    char resolved[VFS_PATH_MAX];
-    esp_err_t path_error = ESP_OK;
-    if (be_top(vm) < 1 || !be_isstring(vm, 1))
-    {
-        be_raise(vm, "value_error", "path must be a string");
-    }
-    if (!read_script_path(vm, resolved, &path_error))
-    {
-        (void)path_error;
-        be_pushbool(vm, 0);
-        be_return(vm);
-    }
-
-    bool is_dir = false;
-    size_t file_size = 0;
-    const bool file = vfs_stat(resolved, &is_dir, &file_size) == ESP_OK && !is_dir;
-    be_pushbool(vm, file ? 1 : 0);
-    be_return(vm);
-}
-
-int native_fs_size(bvm *vm)
-{
-    char resolved[VFS_PATH_MAX];
-    esp_err_t path_error = ESP_OK;
-    if (!read_script_path(vm, resolved, &path_error))
-    {
-        return push_fs_error(vm, path_error);
-    }
-
-    bool is_dir = false;
-    size_t file_size = 0;
-    const esp_err_t err = vfs_stat(resolved, &is_dir, &file_size);
-    if (err != ESP_OK)
-    {
-        return push_fs_error(vm, err);
-    }
-    if (is_dir)
-    {
-        return push_fs_error(vm, ESP_ERR_INVALID_ARG);
-    }
-    if (file_size > static_cast<size_t>(std::numeric_limits<bint>::max()))
-    {
-        return push_fs_error(vm, ESP_ERR_INVALID_SIZE);
-    }
-
-    be_newobject(vm, "map");
-    map_set_bool(vm, "ok", true);
-    map_set_int(vm, "size", static_cast<bint>(file_size));
-    be_pop(vm, 1);
-    be_return(vm);
-}
-
-int native_fs_storage_info(bvm *vm)
-{
-    if (be_top(vm) != 0)
-    {
-        be_raise(vm, "value_error", "fs.storage_info() takes no arguments");
-        be_return(vm);
-    }
-
-    be_newobject(vm, "map");
-    map_set_number(vm, "flash_total", static_cast<double>(flash_get_total_bytes()));
-    map_set_number(vm, "flash_used", static_cast<double>(flash_get_used_bytes()));
-
-    const bool mounted = sdcard_is_mounted();
-    map_set_bool(vm, "sd_mounted", mounted);
-    if (mounted)
-    {
-        const char *sd_type = sdcard_get_type_name();
-        map_set_string(vm, "sd_type", sd_type != nullptr ? sd_type : "");
-        map_set_number(vm, "sd_total", static_cast<double>(sdcard_get_total_bytes()));
-        map_set_number(vm, "sd_used", static_cast<double>(sdcard_get_used_bytes()));
-    }
-    else
-    {
-        map_set_string(vm, "sd_type", "");
-        map_set_number(vm, "sd_total", 0.0);
-        map_set_number(vm, "sd_used", 0.0);
-    }
-
-    be_pop(vm, 1);
-    be_return(vm);
-}
-
 // NOLINTNEXTLINE(readability-identifier-naming) - Berry native module attribute table name
 static bntvmodobj_t const kConsoleAttrs[] = {
     be_native_module_function("read_line", native_console_read_line),
@@ -1159,6 +688,20 @@ static bntvmodobj_t const kConsoleAttrs[] = {
     be_native_module_function("stdin", native_console_stdin),
 };
 } // namespace
+
+const char *current_script_path()
+{
+    if (s_script_depth > 0)
+    {
+        return s_script_paths[s_script_depth - 1];
+    }
+    if (s_app_script_set)
+    {
+        return s_app_script;
+    }
+    return nullptr;
+}
+
 // NOLINTNEXTLINE(readability-identifier-naming) - Berry native module symbol required by runtime/module table
 extern "C" const bntvmodule_t be_native_module_console = {
     "console",
@@ -1170,29 +713,143 @@ namespace
 {
 
 // NOLINTNEXTLINE(readability-identifier-naming) - Berry native module attribute table name
-static bntvmodobj_t const kFsAttrs[] = {
-    be_native_module_function("cwd", native_fs_cwd),
-    be_native_module_function("list", native_fs_list),
-    be_native_module_function("read_text", native_fs_read_text),
-    be_native_module_function("write_text", native_fs_write_text),
-    be_native_module_function("read_json", native_fs_read_json),
-    be_native_module_function("write_json", native_fs_write_json),
-    be_native_module_function("exists", native_fs_exists),
-    be_native_module_function("is_dir", native_fs_is_dir),
-    be_native_module_function("is_file", native_fs_is_file),
-    be_native_module_function("size", native_fs_size),
-    be_native_module_function("storage_info", native_fs_storage_info),
-};
 } // namespace
-// NOLINTNEXTLINE(readability-identifier-naming) - Berry native module symbol required by runtime/module table
-extern "C" const bntvmodule_t be_native_module_fs = {
-    "fs",
-    kFsAttrs,
-    sizeof(kFsAttrs) / sizeof(kFsAttrs[0]),
-    nullptr,
-};
 namespace
 {
+
+#if BE_USE_BYTECODE_SAVER || BE_USE_BYTECODE_LOADER
+static bool berry_bytecode_cache_enabled(void)
+{
+#ifdef CONFIG_COS_BERRY_BYTECODE_CACHE
+    return true;
+#else
+    return false;
+#endif
+}
+
+static bool berry_resolve_real_path(const char *virtual_path, char *real_path, size_t real_path_size)
+{
+    return virtual_path != nullptr && real_path != nullptr && real_path_size > 0 &&
+           vfs_resolve_path(virtual_path, real_path, real_path_size) == ESP_OK;
+}
+
+static bool berry_stat_mtime_real(const char *real_path, time_t *mtime)
+{
+    if (real_path == nullptr || mtime == nullptr)
+    {
+        return false;
+    }
+    struct stat st;
+    if (stat(real_path, &st) != 0)
+    {
+        return false;
+    }
+    *mtime = st.st_mtime;
+    return true;
+}
+
+static bool berry_bytecode_cache_is_fresh_paths(const char *source_virtual, const char *bec_virtual)
+{
+    char source_real[VFS_PATH_MAX];
+    char bec_real[VFS_PATH_MAX];
+    if (!berry_resolve_real_path(source_virtual, source_real, sizeof(source_real)) ||
+        !berry_resolve_real_path(bec_virtual, bec_real, sizeof(bec_real)))
+    {
+        return false;
+    }
+
+    time_t source_mtime = 0;
+    time_t bec_mtime = 0;
+    const bool source_ok = berry_stat_mtime_real(source_real, &source_mtime);
+    const bool bec_ok = berry_stat_mtime_real(bec_real, &bec_mtime);
+    return berry_bytecode_cache_is_fresh(source_mtime, source_ok, bec_mtime, bec_ok);
+}
+#endif
+
+#if BE_USE_BYTECODE_LOADER
+static int berry_bytecode_load_native(bvm *vm)
+{
+    const char *real_path = be_tostring(vm, 1);
+    if (real_path == nullptr)
+    {
+        be_raise(vm, "io_error", "bytecode path missing");
+    }
+    bclosure *cl = be_bytecode_load(vm, real_path);
+    if (cl == nullptr)
+    {
+        be_raise(vm, "io_error", "bytecode load failed");
+    }
+    var_setclosure(vm->top, cl);
+    be_incrtop(vm);
+    be_return(vm);
+}
+
+static int berry_try_load_bytecode(const char *bec_virtual, const char *source_name)
+{
+    char bec_real[VFS_PATH_MAX];
+    if (!berry_resolve_real_path(bec_virtual, bec_real, sizeof(bec_real)))
+    {
+        return -1;
+    }
+
+    be_pushntvfunction(s_vm, berry_bytecode_load_native);
+    be_pushstring(s_vm, bec_real);
+    const int result = be_pcall(s_vm, 1);
+    if (result != 0)
+    {
+        const char *error = be_tostring(s_vm, -1);
+        ESP_LOGW(TAG, "Bytecode load fallback (%s <- %s): %s", source_name != nullptr ? source_name : "?", bec_virtual,
+                 error != nullptr ? error : "unknown error");
+        be_pop(s_vm, 1); /* error */
+        return result;
+    }
+    /* pcall leaves the closure result on stack */
+    return 0;
+}
+#endif
+
+#if BE_USE_BYTECODE_SAVER
+static void berry_try_save_bytecode(const char *source_virtual, const char *source_name)
+{
+    if (source_virtual == nullptr)
+    {
+        return;
+    }
+    char bec_virtual[VFS_PATH_MAX];
+    if (!berry_bytecode_cache_path(source_virtual, bec_virtual, sizeof(bec_virtual)))
+    {
+        return;
+    }
+    char bec_real[VFS_PATH_MAX];
+    if (!berry_resolve_real_path(bec_virtual, bec_real, sizeof(bec_real)))
+    {
+        ESP_LOGW(TAG, "Bytecode save skipped (unresolvable path): %s", bec_virtual);
+        return;
+    }
+
+    const int top_before = be_top(s_vm);
+    if (top_before < 1)
+    {
+        return;
+    }
+
+    /* be_savecode() saves the closure on top of stack. Keep stack balanced. */
+    const int rc = be_savecode(s_vm, bec_real);
+    if (rc != 0)
+    {
+        ESP_LOGW(TAG, "Bytecode save failed (%s -> %s): rc=%d", source_name != nullptr ? source_name : "?", bec_virtual,
+                 rc);
+        /* restore stack if save left an error */
+        while (be_top(s_vm) > top_before)
+        {
+            be_pop(s_vm, 1);
+        }
+        return;
+    }
+
+    ESP_LOGI(TAG, "Saved bytecode cache: %s", bec_virtual);
+}
+#endif
 
 int load_owned_source(BerrySourceBuffer &source, size_t length, const char *source_name)
 {
@@ -1242,6 +899,12 @@ esp_err_t execute_owned_source(BerrySourceBuffer source, size_t length, const ch
     int result = load_owned_source(source, length, source_name);
     if (result == 0)
     {
+#if BE_USE_BYTECODE_SAVER
+        if (berry_bytecode_cache_enabled() && source_name != nullptr && source_name[0] == '/')
+        {
+            berry_try_save_bytecode(source_name, source_name);
+        }
+#endif
         result = be_pcall(s_vm, 0);
     }
 
@@ -1307,21 +970,14 @@ void push_args_list(int argc, char *const argv[])
     be_pop(s_vm, 1);
 }
 
-esp_err_t execute_main_entry(BerrySourceBuffer source, size_t length, const char *source_name, int argc,
-                             char *const argv[], int *exit_status)
+static esp_err_t execute_main_entry_loaded(const char *source_name, int argc, char *const argv[], int *exit_status)
 {
     if (exit_status != nullptr)
     {
         *exit_status = 1;
     }
-    const ScriptPathScope script_path(source_name);
-    (void)script_path;
 
-    esp_err_t err = execute_owned_source(std::move(source), length, source_name);
-    if (err != ESP_OK)
-    {
-        return err;
-    }
+    esp_err_t err = ESP_OK;
 
     be_getglobal(s_vm, ENTRY_GLOBAL);
     const int entry_index = be_absindex(s_vm, -1);
@@ -1431,6 +1087,24 @@ esp_err_t execute_main_entry(BerrySourceBuffer source, size_t length, const char
 
     be_pop(s_vm, 4); // args, self, result(method slot), entry
     return err;
+}
+
+static esp_err_t execute_main_entry(BerrySourceBuffer source, size_t length, const char *source_name, int argc,
+                                    char *const argv[], int *exit_status)
+{
+    if (exit_status != nullptr)
+    {
+        *exit_status = 1;
+    }
+    const ScriptPathScope script_path(source_name);
+    (void)script_path;
+
+    const esp_err_t err = execute_owned_source(std::move(source), length, source_name);
+    if (err != ESP_OK)
+    {
+        return err;
+    }
+    return execute_main_entry_loaded(source_name, argc, argv, exit_status);
 }
 
 esp_err_t invoke_app_method(const char *method, bool with_dimensions)
@@ -2685,12 +2359,13 @@ end
 def _cos_system_sleep(ms)
   return Promise(def(resolve, reject)
     var r = cos_async_sleep(ms, def() resolve(nil) end, def(reason) reject(reason) end)
-    if type(r) != 'map' || r.find('ok') != true
+    var is_map = type(r) == 'map' || (type(r) == 'instance' && classname(r) == 'map')
+    if !is_map || r.find('ok') != true
       var tag = "ASYNC_TIMER_LIMIT"
-      if type(r) == 'map' && r.contains('tag')
+      if is_map && r.contains('tag')
         tag = r['tag']
       end
-      log("Async timer scheduling failed: " + str(tag))
+      log("Async timer scheduling failed: " + str(tag) + " rtype=" + str(type(r)) + " cls=" + (type(r) == 'instance' ? str(classname(r)) : '-'))
       reject(tag)
     end
   end)
@@ -2724,6 +2399,12 @@ extern "C" esp_err_t berry_runtime_init(void)
         return ESP_ERR_NO_MEM;
     }
     s_gc_step_rate = BERRY_GC_STEP_RATE_DEFAULT;
+    // Soft reboot preserves static C++ state; stale async entries/callback IDs would block new timers.
+    s_async_timers.clear();
+    s_async_microtasks.clear();
+    s_async_tearing_down = false;
+    s_async_settlement_in_progress = false;
+    s_async_next_callback = 0;
 
     be_regfunc(s_vm, "log", native_log);
     be_regfunc(s_vm, "action", native_action);
@@ -2755,6 +2436,10 @@ extern "C" esp_err_t berry_runtime_init(void)
     ui::set_execution_guard(berry_runtime_lock, berry_runtime_unlock);
     ui::set_tick_callback(berry_runtime_combined_tick);
     ui::set_exit_callback(close_app_from_ui);
+    if (!ui::ensure_task())
+    {
+        ESP_LOGW(TAG, "UI background task not started; async pump may not run without active app");
+    }
 
     log_lifecycle_checkpoint("1 Berry VM initialized");
 
@@ -2775,6 +2460,9 @@ extern "C" void berry_runtime_deinit(void)
     }
     s_async_timers.clear();
     s_async_microtasks.clear();
+    s_async_tearing_down = false;
+    s_async_settlement_in_progress = false;
+    s_async_next_callback = 0;
 }
 
 extern "C" esp_err_t berry_runtime_eval(const char *source, const char *source_name)
@@ -2817,6 +2505,37 @@ extern "C" esp_err_t berry_runtime_run_file(const char *virtual_path, int argc, 
     {
         *exit_status = 1;
     }
+
+#if BE_USE_BYTECODE_LOADER
+    if (berry_bytecode_cache_enabled())
+    {
+        char bec_virtual[VFS_PATH_MAX];
+        if (berry_bytecode_cache_path(virtual_path, bec_virtual, sizeof(bec_virtual)) &&
+            berry_bytecode_cache_is_fresh_paths(virtual_path, bec_virtual))
+        {
+            const ScriptPathScope script_path(virtual_path);
+            (void)script_path;
+            const int load_result = berry_try_load_bytecode(bec_virtual, virtual_path);
+            if (load_result == 0)
+            {
+                ESP_LOGI(TAG, "Loaded bytecode cache: %s", bec_virtual);
+                log_lifecycle_checkpoint("2 Berry bytecode loaded");
+                const int pcall_result = be_pcall(s_vm, 0);
+                if (pcall_result != 0)
+                {
+                    const char *error = be_tostring(s_vm, -1);
+                    ESP_LOGE(TAG, "%s: %s", virtual_path, error != nullptr ? error : "unknown Berry error");
+                    be_pop(s_vm, 1);
+                    return ESP_FAIL;
+                }
+                be_pop(s_vm, 1);
+                return execute_main_entry_loaded(virtual_path, argc, argv, exit_status);
+            }
+            ESP_LOGW(TAG, "Bytecode cache rejected, falling back to source: %s", virtual_path);
+            /* fall through to source compile */
+        }
+    }
+#endif
 
     BerrySourceBuffer source(nullptr, &std::free);
     size_t length = 0; // NOLINT(misc-const-correctness) - written via read_virtual_file output parameter
@@ -2927,6 +2646,8 @@ extern "C" esp_err_t berry_runtime_get_memory_info(berry_runtime_memory_info_t *
     info->internal_free = heap_caps_get_free_size(MALLOC_CAP_INTERNAL);
     info->internal_largest_block = heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL);
     info->internal_min_free = heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL);
+    info->async_timers = s_async_timers.size();
+    info->async_microtasks = s_async_microtasks.size();
 
     return ESP_OK;
 }

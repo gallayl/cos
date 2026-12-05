@@ -1,7 +1,7 @@
 # R2/R8 follow-ups — HTTPS PSA `-141` heap pressure, regression completion, BT coexistence
 
 - **ID:** r2-followups-https-heap-regression-bt
-- **Status:** needs-clarification
+- **Status:** needs-clarification (blocked by prerequisite: investigation/fixes + HW/manual validation; no unanswered user questions)
 - **Created:** 2026-11-15
 - **Source/links:** [`plan/consolidated-improvement-plan.md`](../consolidated-improvement-plan.md) (R2 follow-ups, R8 open follow-ups), [`reports/2026-11-08-r2-profiling-checklist.md`](../../reports/2026-11-08-r2-profiling-checklist.md), [`reports/2026-11-08-r8-http-stack-tls-measurement-guide.md`](../../reports/2026-11-08-r8-http-stack-tls-measurement-guide.md), [`reports/2026-11-09-r8-followups-https-heap.md`](../../reports/2026-11-09-r8-followups-https-heap.md)
 - **Approval:** pending (no implementation approval recorded; clarification decisions recorded 2026-11-20)

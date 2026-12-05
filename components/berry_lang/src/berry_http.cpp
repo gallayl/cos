@@ -1,13 +1,20 @@
 #include "berry.h"
+#include "berry_http_logic.h"
 #include "berry_json_internal.h"
 #include "berry_runtime.h"
 
 #include "esp_err.h"
+#include "esp_heap_caps.h"
 #include "esp_http_server.h"
 #include "esp_log.h"
 
+#if __has_include("sdkconfig.h")
+#include "sdkconfig.h"
+#endif
+
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
+#include "freertos/task.h"
 
 #include <algorithm>
 #include <cctype>
@@ -28,17 +35,24 @@ struct bvm *berry_runtime_get_vm();
 
 namespace
 {
+using namespace berry_http_logic;
 constexpr char TAG[] = "berry_http";
 
-constexpr int DEFAULT_TIMEOUT_MS = 5000;
 constexpr int MIN_TIMEOUT_MS = 1;
 constexpr int MAX_TIMEOUT_MS = 30000;
-constexpr size_t MAX_URL_LEN = 512;
-constexpr size_t MAX_HEADER_COUNT = 16;
-constexpr size_t MAX_TOTAL_HEADER_BYTES = 4096;
-constexpr size_t MAX_BODY_BYTES = 4096;
-constexpr size_t MAX_ROUTES = 16;
-constexpr uint16_t CORE_HTTP_PORT = 80;
+
+constexpr size_t R24_LISTEN_MIN_FREE_8BIT_RUNTIME =
+#ifdef CONFIG_COS_R24_LISTEN_MIN_FREE_8BIT
+    static_cast<size_t>(CONFIG_COS_R24_LISTEN_MIN_FREE_8BIT);
+#else
+    R24_LISTEN_MIN_FREE_8BIT;
+#endif
+constexpr size_t R24_LISTEN_MIN_LARGEST_8BIT_RUNTIME =
+#ifdef CONFIG_COS_R24_LISTEN_MIN_LARGEST_8BIT
+    static_cast<size_t>(CONFIG_COS_R24_LISTEN_MIN_LARGEST_8BIT);
+#else
+    R24_LISTEN_MIN_LARGEST_8BIT;
+#endif
 
 struct Route
 {
@@ -66,6 +80,8 @@ struct HttpUserServer
     bool has_exchange = false;
     bool exchange_done = false;
     bool exchange_timed_out = false;
+    uint32_t exchange_epoch = 0;   // guarded by mu; invalidates late dispatch completions
+    bool dispatch_running = false; // guarded by mu
     std::string req_method;
     std::string req_uri_path;
     std::string req_query_raw;
@@ -136,163 +152,7 @@ HttpUserServer *get_server(bvm *vm, int idx)
     return s;
 }
 
-std::string to_lower(std::string s)
-{
-    for (char &c : s)
-        c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-    return s;
-}
-
-bool parse_path_query(const char *uri, std::string &path, std::string &query)
-{
-    if (uri == nullptr)
-        return false;
-    const char *q = std::strchr(uri, '?');
-    if (q == nullptr)
-    {
-        path = uri;
-        query.clear();
-    }
-    else
-    {
-        path.assign(uri, static_cast<size_t>(q - uri));
-        query.assign(q + 1);
-    }
-    if (path.empty())
-        path = "/";
-    return true;
-}
-
-int hexval(char c)
-{
-    if (c >= '0' && c <= '9')
-        return c - '0';
-    if (c >= 'a' && c <= 'f')
-        return 10 + c - 'a';
-    if (c >= 'A' && c <= 'F')
-        return 10 + c - 'A';
-    return -1;
-}
-
-std::string url_decode(const std::string &in, bool plus_space)
-{
-    std::string out;
-    out.reserve(in.size());
-    for (size_t i = 0; i < in.size(); ++i)
-    {
-        if (in[i] == '%' && i + 2 < in.size())
-        {
-            int h = hexval(in[i + 1]);
-            int l = hexval(in[i + 2]);
-            if (h >= 0 && l >= 0)
-            {
-                out.push_back(static_cast<char>((h << 4) | l));
-                i += 2;
-                continue;
-            }
-        }
-        out.push_back((plus_space && in[i] == '+') ? ' ' : in[i]);
-    }
-    return out;
-}
-
-void parse_query_map(const std::string &q, std::map<std::string, std::string> &out)
-{
-    out.clear();
-    size_t i = 0;
-    while (i <= q.size())
-    {
-        size_t amp = q.find('&', i);
-        if (amp == std::string::npos)
-            amp = q.size();
-        size_t eq = q.find('=', i);
-        if (eq == std::string::npos || eq > amp)
-            eq = amp;
-        std::string k = q.substr(i, eq - i);
-        std::string v = (eq < amp) ? q.substr(eq + 1, amp - eq - 1) : std::string();
-        std::string dk = url_decode(k, true);
-        std::string dv = url_decode(v, true);
-        if (!dk.empty() && out.find(dk) == out.end())
-            out[dk] = dv;
-        if (amp == q.size())
-            break;
-        i = amp + 1;
-    }
-}
-
-std::vector<std::string> split_segments(const std::string &p)
-{
-    std::vector<std::string> segs;
-    size_t i = 0;
-    while (i <= p.size())
-    {
-        size_t j = p.find('/', i);
-        if (j == std::string::npos)
-            j = p.size();
-        if (j > i)
-            segs.push_back(p.substr(i, j - i));
-        if (j == p.size())
-            break;
-        i = j + 1;
-    }
-    return segs;
-}
-
-bool match_route_pattern(const std::string &pattern, const std::string &path,
-                         std::map<std::string, std::string> &params)
-{
-    params.clear();
-    auto a = split_segments(pattern);
-    auto b = split_segments(path);
-    if (a.size() != b.size())
-        return false;
-    for (size_t i = 0; i < a.size(); ++i)
-    {
-        if (!a[i].empty() && a[i][0] == ':')
-        {
-            std::string name = a[i].substr(1);
-            if (name.empty())
-                return false;
-            params[name] = b[i];
-        }
-        else if (a[i] != b[i])
-        {
-            return false;
-        }
-    }
-    return true;
-}
-
-const char *reason_phrase(int status)
-{
-    switch (status)
-    {
-    case 200:
-        return "OK";
-    case 201:
-        return "Created";
-    case 204:
-        return "No Content";
-    case 400:
-        return "Bad Request";
-    case 404:
-        return "Not Found";
-    case 405:
-        return "Method Not Allowed";
-    case 413:
-        return "Payload Too Large";
-    case 431:
-        return "Request Header Fields Too Large";
-    case 500:
-        return "Internal Server Error";
-    case 503:
-        return "Service Unavailable";
-    case 504:
-        return "Gateway Timeout";
-    default:
-        return "Status";
-    }
-}
+// Pure parsing/routing helpers extracted to berry_http_logic.h for host-testability.
 
 esp_err_t send_resp(httpd_req_t *req, int status, const std::map<std::string, std::string> &hdrs,
                     const std::string &body, bool head_only)
@@ -323,7 +183,7 @@ bool read_body(httpd_req_t *req, std::string &body, bool &too_large, bool &recv_
     too_large = false;
     recv_err = false;
     const size_t remain = req->content_len;
-    if (remain > MAX_BODY_BYTES)
+    if (is_body_too_large(static_cast<size_t>(remain)))
     {
         too_large = true;
         return false;
@@ -391,7 +251,7 @@ void collect_req_headers(httpd_req_t *req, std::map<std::string, std::string> &o
         size_t len = httpd_req_get_hdr_value_len(req, n);
         if (len == 0)
             continue;
-        if (out.size() >= MAX_HEADER_COUNT)
+        if (is_header_count_exceeded(out.size()))
         {
             too_many = true;
             return;
@@ -402,7 +262,7 @@ void collect_req_headers(httpd_req_t *req, std::map<std::string, std::string> &o
             continue;
         val.resize(std::strlen(val.c_str()));
         total += std::strlen(n) + val.size() + 4;
-        if (total > MAX_TOTAL_HEADER_BYTES)
+        if (is_header_bytes_exceeded(total))
         {
             too_large = true;
             return;
@@ -457,58 +317,7 @@ void stop_and_clear_server(HttpUserServer *s)
     s->listening = false;
 }
 
-void destroy_server(HttpUserServer *s, bvm *vm)
-{
-    if (s == nullptr)
-        return;
-    stop_and_clear_server(s);
-    if (vm != nullptr)
-    {
-        for (const auto &r : s->routes)
-            remove_callback_vm(vm, r.cb);
-    }
-    if (s->done_sem != nullptr)
-    {
-        vSemaphoreDelete(s->done_sem);
-        s->done_sem = nullptr;
-    }
-    s->magic = 0;
-    delete s;
-}
-
-bool match_use_prefix(const std::string &pattern, const std::string &path)
-{
-    if (pattern == "/" || pattern.empty())
-        return true;
-    auto a = split_segments(pattern);
-    auto b = split_segments(path);
-    if (a.size() > b.size())
-        return false;
-    for (size_t i = 0; i < a.size(); ++i)
-    {
-        if (!a[i].empty() && a[i][0] == ':')
-            continue;
-        if (a[i] != b[i])
-            return false;
-    }
-    return true;
-}
-
-std::string allow_header_for(const std::vector<std::string> &methods)
-{
-    static const char *order[] = {"GET", "HEAD", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"};
-    std::string out;
-    for (const char *m : order)
-    {
-        if (std::find(methods.begin(), methods.end(), std::string(m)) != methods.end())
-        {
-            if (!out.empty())
-                out += ", ";
-            out += m;
-        }
-    }
-    return out;
-}
+// match_use_prefix/allow_header_for moved to berry_http_logic.h
 
 // Build chain for request under server mutex assumptions (routes snapshot used).
 // Returns: 0 = no path match, 1 = handler chain built, 2 = path matched by endpoint but method not allowed.
@@ -526,17 +335,16 @@ int build_chain(HttpUserServer *s, const std::string &method, const std::string 
     for (const auto &r : s->routes)
     {
         std::map<std::string, std::string> p;
-        if (r.kind == "USE")
+        if (berry_http_logic::is_middleware_kind(r.kind))
             continue;
         if (!match_route_pattern(r.path, path, p))
             continue;
         endpoint_path_matched = true;
         if (r.kind == "ALL")
         {
-            static const char *all_methods[] = {"GET", "POST", "PUT", "DELETE", "PATCH", "HEAD", "OPTIONS"};
-            for (const char *m : all_methods)
+            for (const auto &m : berry_http_logic::canonical_http_methods())
             {
-                if (std::find(allowed.begin(), allowed.end(), std::string(m)) == allowed.end())
+                if (std::find(allowed.begin(), allowed.end(), m) == allowed.end())
                     allowed.push_back(m);
             }
         }
@@ -545,7 +353,7 @@ int build_chain(HttpUserServer *s, const std::string &method, const std::string 
             allowed.push_back(r.kind);
         }
 
-        if (!handler_added && (r.kind == "ALL" || r.kind == method))
+        if (!handler_added && berry_http_logic::route_matches_method(r.kind, method))
         {
             endpoint_params = p;
             handler_added = true;
@@ -555,7 +363,7 @@ int build_chain(HttpUserServer *s, const std::string &method, const std::string 
     // collect applicable USE middleware in registration order (prefix match)
     for (const auto &r : s->routes)
     {
-        if (r.kind != "USE")
+        if (!berry_http_logic::is_middleware_kind(r.kind))
             continue;
         if (!match_use_prefix(r.path, path))
             continue;
@@ -570,12 +378,12 @@ int build_chain(HttpUserServer *s, const std::string &method, const std::string 
     {
         for (const auto &r : s->routes)
         {
-            if (r.kind == "USE")
+            if (berry_http_logic::is_middleware_kind(r.kind))
                 continue;
             std::map<std::string, std::string> p;
             if (!match_route_pattern(r.path, path, p))
                 continue;
-            if (r.kind == "ALL" || r.kind == method)
+            if (berry_http_logic::route_matches_method(r.kind, method))
             {
                 s->matched_chain.push_back(r);
                 endpoint_params = p;
@@ -711,8 +519,9 @@ bool execute_chain_berry(HttpUserServer *s)
 
     bool handled = false;
     g_dispatch_server = s;
-    for (const auto &r : s->matched_chain)
+    for (size_t idx = 0; idx < s->matched_chain.size(); ++idx)
     {
+        const auto &r = s->matched_chain[idx];
         if (r.cb < 0)
             continue;
         s->next_requested = false;
@@ -759,11 +568,10 @@ bool execute_chain_berry(HttpUserServer *s)
             handled = true;
             break;
         }
+        if (s->next_requested)
+            continue; // entry called next(): run the next chain entry
         if (r.kind == "USE")
-        {
-            // middleware continues unless it errored/sent; next() is supported but not required for v1
-            continue;
-        }
+            continue; // middleware without next() continues by default
         // endpoint handler returned without sending
         handled = true;
         break;
@@ -854,13 +662,57 @@ bool execute_chain_berry(HttpUserServer *s)
     return true;
 }
 
+// Dispatch task: runs the handler chain under the VM lock. The httpd thread waits on done_sem
+// with a timeout; if the chain exceeds DEFAULT_TIMEOUT_MS it answers 504 and invalidates the
+// epoch so this task's late completion is ignored. shortcut: timeout is client-visible only;
+// a non-cooperative Berry handler can still hold the VM lock and leave the server busy/uncloseable.
+void http_dispatch_task(void *arg)
+{
+    auto *s = static_cast<HttpUserServer *>(arg);
+    uint32_t ep = 0;
+    bool executed = false;
+    {
+        std::lock_guard<std::mutex> lock(s->mu);
+        ep = s->exchange_epoch;
+    }
+    if (is_alive(s))
+    {
+        berry_runtime_lock();
+        if (is_alive(s))
+        {
+            execute_chain_berry(s);
+            executed = true;
+        }
+        berry_runtime_unlock();
+    }
+    {
+        std::lock_guard<std::mutex> lock(s->mu);
+        if (ep == s->exchange_epoch)
+        {
+            if (!executed)
+            {
+                s->resp_status = 503;
+                s->resp_headers.clear();
+                s->resp_headers["Content-Type"] = "application/json";
+                s->resp_body = "{\"error\":\"Service Unavailable\"}";
+                s->resp_sent = true;
+                s->handler_error = false;
+            }
+            xSemaphoreGive(s->done_sem);
+        }
+        s->matched_chain.clear();
+        s->dispatch_running = false;
+    }
+    vTaskDelete(NULL);
+}
+
 esp_err_t generic_handler(httpd_req_t *req)
 {
     auto *s = static_cast<HttpUserServer *>(req->user_ctx);
     if (s == nullptr || !is_alive(s))
         return httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "Server unavailable");
 
-    if (std::strlen(req->uri) > MAX_URL_LEN)
+    if (is_url_too_long(std::strlen(req->uri)))
     {
         return send_resp(req, 414, {{"Content-Type", "application/json"}}, "{\"error\":\"URI too long\"}",
                          req->method == HTTP_HEAD);
@@ -935,7 +787,7 @@ esp_err_t generic_handler(httpd_req_t *req)
     }
     else if (req->content_len > 0)
     {
-        if (req->content_len > MAX_BODY_BYTES)
+        if (is_body_too_large(static_cast<size_t>(req->content_len)))
         {
             drain_body(req, MAX_BODY_BYTES + 512);
             return send_resp(req, 413, {{"Content-Type", "application/json"}}, "{\"error\":\"Payload Too Large\"}",
@@ -966,7 +818,7 @@ esp_err_t generic_handler(httpd_req_t *req)
             return send_resp(req, 503, {{"Content-Type", "application/json"}}, "{\"error\":\"Service Unavailable\"}",
                              method == "HEAD");
         }
-        if (s->in_flight)
+        if (s->in_flight || s->dispatch_running)
         {
             return send_resp(req, 503, {{"Content-Type", "application/json"}}, "{\"error\":\"Busy\"}",
                              method == "HEAD");
@@ -1005,27 +857,70 @@ esp_err_t generic_handler(httpd_req_t *req)
         return send_resp(req, 405, hdrs, "{\"error\":\"Method Not Allowed\"}", method == "HEAD");
     }
 
-    // Execute Berry handlers synchronously under runtime lock on this (httpd) thread.
-    // NOTE: cooperative timeout only - if handler never returns, VM remains locked (documented limitation).
-    berry_runtime_lock();
-    bool ok = false;
-    if (is_alive(s))
-    {
-        ok = execute_chain_berry(s);
-    }
-    int status = s->resp_status;
-    auto rh = s->resp_headers;
-    std::string rb = s->resp_body;
-    bool sent = s->resp_sent;
-    berry_runtime_unlock();
-
+    // Execute Berry handlers on a dedicated dispatch task under the runtime lock; the httpd
+    // thread waits on done_sem with the handler timeout and answers 504 when it expires.
     {
         std::lock_guard<std::mutex> lock(s->mu);
-        s->in_flight = false;
-        s->matched_chain.clear();
+        s->exchange_epoch++;
+        s->dispatch_running = true;
+    }
+    bool got = false;
+    int status = 0;
+    std::map<std::string, std::string> rh;
+    std::string rb;
+    bool sent = false;
+    if (xTaskCreate(http_dispatch_task, "cos_http", R24_DISPATCH_STACK_SIZE, s, tskIDLE_PRIORITY + 1, nullptr) ==
+        pdPASS)
+    {
+        got = xSemaphoreTake(s->done_sem, pdMS_TO_TICKS(DEFAULT_TIMEOUT_MS)) == pdPASS;
+    }
+    else
+    {
+        // Fallback when no task can be created: fail safely instead of running inline without timeout.
+        ESP_LOGE(TAG, "dispatch task create failed");
+        {
+            std::lock_guard<std::mutex> lock(s->mu);
+            s->exchange_epoch++; // invalidate any unexpected stale dispatch signal
+            s->dispatch_running = false;
+            s->in_flight = false;
+            s->matched_chain.clear();
+        }
+        return send_resp(req, 503, {{"Content-Type", "application/json"}}, "{\"error\":\"Service Unavailable\"}",
+                         method == "HEAD");
     }
 
-    if (!ok || !sent)
+    const bool timed_out = !got;
+    {
+        std::lock_guard<std::mutex> lock(s->mu);
+        if (timed_out)
+        {
+            s->exchange_epoch++; // invalidate the late dispatch completion
+            while (s->done_sem != nullptr && xSemaphoreTake(s->done_sem, 0) == pdPASS)
+            {
+            }
+        }
+        else
+        {
+            status = s->resp_status;
+            rh = s->resp_headers;
+            rb = s->resp_body;
+            sent = s->resp_sent;
+        }
+        s->in_flight = false;
+        if (!s->dispatch_running)
+        {
+            s->matched_chain.clear();
+        }
+    }
+
+    if (timed_out)
+    {
+        ESP_LOGW(TAG, "handler timed out after %d ms", DEFAULT_TIMEOUT_MS);
+        return send_resp(req, 504, {{"Content-Type", "application/json"}}, "{\"error\":\"Gateway Timeout\"}",
+                         method == "HEAD");
+    }
+
+    if (!sent)
     {
         return send_resp(req, 500, {{"Content-Type", "application/json"}}, "{\"error\":\"Internal Server Error\"}",
                          method == "HEAD");
@@ -1097,9 +992,9 @@ int http_listen(bvm *vm)
         const char *h = be_tostring(vm, 3);
         host = h ? h : "0.0.0.0";
     }
-    if (port <= 0 || port > 65535)
+    if (!is_valid_port(port))
         be_raise(vm, "value_error", "invalid port");
-    if (static_cast<uint16_t>(port) == CORE_HTTP_PORT)
+    if (is_core_port_conflict(port))
         be_raise(vm, "value_error", "port conflicts with core server");
     if (host != "0.0.0.0" && host != "127.0.0.1")
     {
@@ -1110,12 +1005,31 @@ int http_listen(bvm *vm)
     if (s->listening || s->hd != nullptr)
         be_raise(vm, "runtime_error", "already listening");
 
+    const size_t free_8bit = heap_caps_get_free_size(MALLOC_CAP_8BIT);
+    const size_t largest_8bit = heap_caps_get_largest_free_block(MALLOC_CAP_8BIT);
+    ESP_LOGI(TAG, "listen preflight: free_8bit=%u largest_8bit=%u min_free=%u min_largest=%u",
+             static_cast<unsigned>(free_8bit), static_cast<unsigned>(largest_8bit),
+             static_cast<unsigned>(R24_LISTEN_MIN_FREE_8BIT_RUNTIME),
+             static_cast<unsigned>(R24_LISTEN_MIN_LARGEST_8BIT_RUNTIME));
+    if (is_listen_heap_insufficient(free_8bit, largest_8bit, R24_LISTEN_MIN_FREE_8BIT_RUNTIME,
+                                    R24_LISTEN_MIN_LARGEST_8BIT_RUNTIME))
+    {
+        char msg[128];
+        std::snprintf(msg, sizeof(msg),
+                      "insufficient heap to start server (free_8bit=%u largest_8bit=%u, need free>=%u largest>=%u)",
+                      static_cast<unsigned>(free_8bit), static_cast<unsigned>(largest_8bit),
+                      static_cast<unsigned>(R24_LISTEN_MIN_FREE_8BIT_RUNTIME),
+                      static_cast<unsigned>(R24_LISTEN_MIN_LARGEST_8BIT_RUNTIME));
+        be_raise(vm, "runtime_error", msg);
+    }
+
     httpd_config_t config = HTTPD_DEFAULT_CONFIG();
     config.server_port = static_cast<uint16_t>(port);
     config.ctrl_port = static_cast<uint16_t>(port + 10000); // avoid clash with core control port
     config.max_uri_handlers = 8;
-    config.stack_size = 6144;
+    config.stack_size = R24_HTTPD_STACK_SIZE;
     config.max_open_sockets = 4;
+    config.backlog_conn = 2;
     config.lru_purge_enable = true;
     config.uri_match_fn = httpd_uri_match_wildcard;
 
@@ -1140,6 +1054,10 @@ int http_listen(bvm *vm)
         be_raise(vm, "runtime_error", "failed to register handlers");
     }
 
+    ESP_LOGI(TAG, "listen started: port=%u free_8bit=%u largest_8bit=%u", static_cast<unsigned>(s->port),
+             static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_8BIT)),
+             static_cast<unsigned>(heap_caps_get_largest_free_block(MALLOC_CAP_8BIT)));
+
     be_pushbool(vm, 1);
     be_return(vm);
 }
@@ -1156,7 +1074,7 @@ int http_close(bvm *vm)
     }
     {
         std::lock_guard<std::mutex> lock(s->mu);
-        if (s->in_flight)
+        if (s->in_flight || s->dispatch_running)
             be_raise(vm, "runtime_error", "cannot close during request dispatch");
         s->closing = true;
         s->listening = false;
@@ -1175,20 +1093,20 @@ int http_close(bvm *vm)
         for (const auto &r : s->routes)
             remove_callback_vm(rvm, r.cb);
     }
-    if (s->done_sem)
-        vSemaphoreDelete(s->done_sem);
+    {
+        std::lock_guard<std::mutex> lock(s->mu);
+        if (!s->dispatch_running)
+        {
+            if (s->done_sem)
+                vSemaphoreDelete(s->done_sem);
+            s->done_sem = nullptr;
+        }
+    }
     s->magic = 0;
     delete s;
     berry_runtime_unlock();
     be_pushbool(vm, 1);
     be_return(vm);
-}
-
-bool valid_kind(const char *k)
-{
-    return std::strcmp(k, "GET") == 0 || std::strcmp(k, "POST") == 0 || std::strcmp(k, "PUT") == 0 ||
-           std::strcmp(k, "DELETE") == 0 || std::strcmp(k, "PATCH") == 0 || std::strcmp(k, "HEAD") == 0 ||
-           std::strcmp(k, "OPTIONS") == 0 || std::strcmp(k, "ALL") == 0 || std::strcmp(k, "USE") == 0;
 }
 
 int http_add_route(bvm *vm, const char *kind)
@@ -1206,10 +1124,10 @@ int http_add_route(bvm *vm, const char *kind)
         be_raise(vm, "value_error", "path must start with '/'");
 
     std::lock_guard<std::mutex> lock(s->mu);
-    if (s->in_flight)
+    if (s->in_flight || s->dispatch_running)
         be_raise(vm, "runtime_error", "cannot modify routes during request dispatch");
     // count non-removed routes (all in vector are active)
-    if (s->routes.size() >= MAX_ROUTES)
+    if (is_route_limit_exceeded(s->routes.size()))
         be_raise(vm, "runtime_error", "route limit exceeded");
 
     int cb = -1;
@@ -1272,7 +1190,7 @@ int http_remove(bvm *vm)
         be_raise(vm, "value_error", "route_id must be integer");
     uint32_t rid = static_cast<uint32_t>(be_toint(vm, 2));
     std::lock_guard<std::mutex> lock(s->mu);
-    if (s->in_flight)
+    if (s->in_flight || s->dispatch_running)
         be_raise(vm, "runtime_error", "cannot modify routes during request dispatch");
     for (auto it = s->routes.begin(); it != s->routes.end(); ++it)
     {
@@ -1463,13 +1381,15 @@ extern "C" void berry_http_runtime_teardown(void)
     for (auto *s : servers)
     {
         bool inflight = false;
+        bool dispatch_running = false;
         {
             std::lock_guard<std::mutex> lock(s->mu);
             inflight = s->in_flight;
+            dispatch_running = s->dispatch_running;
             s->closing = true;
             s->listening = false;
         }
-        if (inflight)
+        if (inflight || dispatch_running)
         {
             // shortcut: skip destructive cleanup while handler may still reference state; may leak until reset.
             continue;
@@ -1480,8 +1400,21 @@ extern "C" void berry_http_runtime_teardown(void)
             for (const auto &r : s->routes)
                 remove_callback_vm(vm, r.cb);
         }
-        if (s->done_sem)
-            vSemaphoreDelete(s->done_sem);
+        {
+            std::lock_guard<std::mutex> lock(s->mu);
+            dispatch_running = s->dispatch_running;
+            if (!dispatch_running)
+            {
+                if (s->done_sem)
+                    vSemaphoreDelete(s->done_sem);
+                s->done_sem = nullptr;
+            }
+        }
+        if (dispatch_running)
+        {
+            // shortcut: leak server if dispatch task may still reference it; avoids UAF until reset.
+            continue;
+        }
         s->magic = 0;
         delete s;
     }
