@@ -49,6 +49,12 @@ git -C $BerrySrc fetch --tags --quiet
 if ($LASTEXITCODE -ne 0) { Fail 'git fetch berry failed' }
 git -C $BerrySrc checkout --detach $BerryRev
 if ($LASTEXITCODE -ne 0) { Fail "git checkout $BerryRev failed" }
+git -C $BerrySrc reset --hard HEAD
+if ($LASTEXITCODE -ne 0) { Fail 'git reset berry failed' }
+git -C $BerrySrc clean -fd
+if ($LASTEXITCODE -ne 0) { Fail 'git clean berry failed' }
+git -C $BerrySrc checkout --detach $BerryRev
+if ($LASTEXITCODE -ne 0) { Fail "git checkout $BerryRev failed" }
 $head = (git -C $BerrySrc rev-parse HEAD).Trim()
 if ($head -ne $BerryRev) { Fail "Berry revision mismatch: expected $BerryRev got $head" }
 

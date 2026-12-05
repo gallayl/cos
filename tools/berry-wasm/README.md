@@ -14,8 +14,10 @@ This is a **toolchain/parity spike only**: no ESP32/FreeRTOS/peripheral emulatio
 Prereqs: Python 3, emsdk/emscripten activated (`emcc` on PATH) at the pinned version.
 
 ```powershell
-pwsh tools/berry-wasm/build.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/berry-wasm/build.ps1
 ```
+
+(`pwsh` also works if installed. The Make target uses `powershell` on Windows.)
 
 Outputs (gitignored): `build/berry-wasm/berry.js`, `build/berry-wasm/berry.wasm`.
 

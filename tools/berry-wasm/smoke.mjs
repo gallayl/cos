@@ -13,8 +13,8 @@ const mod = await import(pathToFileURL(modulePath).href)
 const factory = mod.default ?? mod
 const berry = typeof factory === 'function' ? await factory() : factory
 
-if (typeof berry._berry_eval !== 'function') {
-  console.error('FAIL: berry_eval export not found (expected _berry_eval)')
+if (typeof berry.ccall !== 'function') {
+  console.error('FAIL: ccall export not found (Emscripten runtime)')
   process.exit(2)
 }
 
@@ -26,7 +26,7 @@ const code = [
   'if x != 42 raise("assert", "bad result") end',
 ].join('\n')
 
-const rc = berry._berry_eval(code)
+const rc = berry.ccall('berry_eval', 'number', ['string'], [code])
 if (rc !== 0) {
   console.error(`FAIL: berry_eval returned ${rc}`)
   process.exit(1)
