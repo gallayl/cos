@@ -200,11 +200,11 @@ esp_err_t vfs_list_dir(const char *path, vfs_dir_entry_t *entries, size_t max_en
         entries[*count].mtime = 0;
         entries[*count].ctime = 0;
 
-#ifdef DT_DIR
-        if (entry->d_type != DT_DIR || time_synced)
-#else
-        if (true)
-#endif
+        /* Skip per-entry stat when time is unsynced to avoid LittleFS metadata-scan
+         * stalls on QEMU (evidence: docs/reports/2026-11-12-test-shell-fs-ci-regression-investigation.md).
+         * shortcut: unsynced listings report size/mtime=0; restore stat when time-synced or when QEMU FS hang is fixed.
+         */
+        if (time_synced)
         {
             char entry_path[VFS_PATH_MAX];
             int written = snprintf(entry_path, sizeof(entry_path), "%s/%s", real_path, entry->d_name);
