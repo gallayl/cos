@@ -20,3 +20,13 @@ config COS_R24_LISTEN_MIN_LARGEST_8BIT
         boots but increase risk of allocation failure under httpd load.
 
 endmenu
+
+config COS_BERRY_BYTECODE_CACHE
+    bool "Enable optional Berry .bec bytecode cache (R15 experimental)"
+    default n
+    help
+        Experimental, opt-in. When enabled, Berry script/app load paths may
+        load a fresh sibling .bec file instead of compiling source, and may
+        save .bec after successful source compilation. Source remains
+        authoritative; bad/stale/incompatible bytecode falls back to source.
+        Default off. Benchmark on target hardware before relying on it.

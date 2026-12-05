@@ -1,7 +1,7 @@
 # R15 — Optional `.bec` bytecode pipeline/loader (experimental)
 
 - **ID:** r15-bytecode-pipeline-loader
-- **Status:** ready (approved)
+- **Status:** done (PR opened, CI green; hardware benchmark pending / merge human)
 - **Created:** 2026-12-04
 - **Approved:** 2026-12-04 (user, clarify-feature same-pass approval; pre-approved for implementation/PR flow; merge remains human)
 - **Source/links:**
@@ -84,3 +84,7 @@ Benchmark-gated experiment: add an **optional** `.bec` bytecode pipeline/loader 
 
 - 2026-12-04: split candidate drafted from `r15-r16-r17-experimental-bytecode-ui-solidification.md` per clarify-feature (user chose R15-first split, same-pass approval). Ready-contract fields filled as candidate; pending explicit approval.
 - 2026-12-04: user explicitly approved R15 as Ready (same pass, clarify-feature). Status set to ready, approval recorded (pre-approved for implementation/PR flow; merge remains human), moved to `docs/plan/ready/r15-bytecode-pipeline-loader.md`.
+- 2026-12-05: implementation started on `feat/r15-bytecode-pipeline-loader` from `origin/main` `833f299` (main CI run 47511967872 for that commit was in progress at baseline check; PR #127 checks were green before merge).
+- 2026-12-05: implemented opt-in R15 v1 (default off): `CONFIG_COS_BERRY_BYTECODE_CACHE` Kconfig; `berry_conf.h` gates `BE_USE_BYTECODE_SAVER/LOADER` on config; `berry_runtime_run_file()` loads fresh sibling `.bec` (mtime >= source, resolved real paths) and falls back to source on load failure; successful source compile saves `.bec` best-effort. Berry loader enforces magic+bytecode version (pinned Berry, bytecode v4). No COS salt in v1.
+- 2026-12-05: `native_cos_import()` bytecode load/save wiring explicitly deferred for R15 v1 (rationale: keep minimal/risk-bounded; import path still compiles source unchanged; same format/helpers apply for follow-up). Documented in report/PR.
+- 2026-12-05: host unit test added for path/freshness decision logic (`test/test_berry_bytecode_cache.cpp`). Hardware benchmark on CYD NOT RUN (no device in agent session) - guide/template: [`docs/reports/2026-12-05-r15-bytecode-benchmark.md`](../../reports/2026-12-05-r15-bytecode-benchmark.md).
