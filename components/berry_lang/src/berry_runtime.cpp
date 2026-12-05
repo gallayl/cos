@@ -1,10 +1,19 @@
 #include "berry_runtime.h"
 
 #include "berry.h"
+#include "berry_bytecode_cache.h"
 #include "berry_internal.h"
 #include "berry_json_internal.h"
 #include "berry_source_buffer.h"
+#if BE_USE_BYTECODE_SAVER || BE_USE_BYTECODE_LOADER
+extern "C"
+{
+#include "be_bytecode.h"
+#include "be_exec.h"
+}
+#endif
 #include "berry_vm_helpers.h"
+#include <sys/stat.h>
 extern "C"
 {
 #include "be_gc.h"
@@ -708,6 +717,140 @@ namespace
 namespace
 {
 
+#if BE_USE_BYTECODE_SAVER || BE_USE_BYTECODE_LOADER
+static bool berry_bytecode_cache_enabled(void)
+{
+#ifdef CONFIG_COS_BERRY_BYTECODE_CACHE
+    return true;
+#else
+    return false;
+#endif
+}
+
+static bool berry_resolve_real_path(const char *virtual_path, char *real_path, size_t real_path_size)
+{
+    return virtual_path != nullptr && real_path != nullptr && real_path_size > 0 &&
+           vfs_resolve_path(virtual_path, real_path, real_path_size) == ESP_OK;
+}
+
+static bool berry_stat_mtime_real(const char *real_path, time_t *mtime)
+{
+    if (real_path == nullptr || mtime == nullptr)
+    {
+        return false;
+    }
+    struct stat st;
+    if (stat(real_path, &st) != 0)
+    {
+        return false;
+    }
+    *mtime = st.st_mtime;
+    return true;
+}
+
+static bool berry_bytecode_cache_is_fresh_paths(const char *source_virtual, const char *bec_virtual)
+{
+    char source_real[VFS_PATH_MAX];
+    char bec_real[VFS_PATH_MAX];
+    if (!berry_resolve_real_path(source_virtual, source_real, sizeof(source_real)) ||
+        !berry_resolve_real_path(bec_virtual, bec_real, sizeof(bec_real)))
+    {
+        return false;
+    }
+
+    time_t source_mtime = 0;
+    time_t bec_mtime = 0;
+    const bool source_ok = berry_stat_mtime_real(source_real, &source_mtime);
+    const bool bec_ok = berry_stat_mtime_real(bec_real, &bec_mtime);
+    return berry_bytecode_cache_is_fresh(source_mtime, source_ok, bec_mtime, bec_ok);
+}
+#endif
+
+#if BE_USE_BYTECODE_LOADER
+static int berry_bytecode_load_native(bvm *vm)
+{
+    const char *real_path = be_tostring(vm, 1);
+    if (real_path == nullptr)
+    {
+        be_raise(vm, "io_error", "bytecode path missing");
+    }
+    bclosure *cl = be_bytecode_load(vm, real_path);
+    if (cl == nullptr)
+    {
+        be_raise(vm, "io_error", "bytecode load failed");
+    }
+    var_setclosure(vm->top, cl);
+    be_incrtop(vm);
+    be_return(vm);
+}
+
+static int berry_try_load_bytecode(const char *bec_virtual, const char *source_name)
+{
+    char bec_real[VFS_PATH_MAX];
+    if (!berry_resolve_real_path(bec_virtual, bec_real, sizeof(bec_real)))
+    {
+        return -1;
+    }
+
+    be_pushntvfunction(s_vm, berry_bytecode_load_native);
+    be_pushstring(s_vm, bec_real);
+    const int result = be_pcall(s_vm, 1);
+    if (result != 0)
+    {
+        const char *error = be_tostring(s_vm, -1);
+        ESP_LOGW(TAG, "Bytecode load fallback (%s <- %s): %s", source_name != nullptr ? source_name : "?", bec_virtual,
+                 error != nullptr ? error : "unknown error");
+        be_pop(s_vm, 1); /* error */
+        return result;
+    }
+    /* pcall leaves the closure result on stack */
+    return 0;
+}
+#endif
+
+#if BE_USE_BYTECODE_SAVER
+static void berry_try_save_bytecode(const char *source_virtual, const char *source_name)
+{
+    if (source_virtual == nullptr)
+    {
+        return;
+    }
+    char bec_virtual[VFS_PATH_MAX];
+    if (!berry_bytecode_cache_path(source_virtual, bec_virtual, sizeof(bec_virtual)))
+    {
+        return;
+    }
+    char bec_real[VFS_PATH_MAX];
+    if (!berry_resolve_real_path(bec_virtual, bec_real, sizeof(bec_real)))
+    {
+        ESP_LOGW(TAG, "Bytecode save skipped (unresolvable path): %s", bec_virtual);
+        return;
+    }
+
+    const int top_before = be_top(s_vm);
+    if (top_before < 1)
+    {
+        return;
+    }
+
+    /* be_savecode() saves the closure on top of stack. Keep stack balanced. */
+    const int rc = be_savecode(s_vm, bec_real);
+    if (rc != 0)
+    {
+        ESP_LOGW(TAG, "Bytecode save failed (%s -> %s): rc=%d", source_name != nullptr ? source_name : "?", bec_virtual,
+                 rc);
+        /* restore stack if save left an error */
+        while (be_top(s_vm) > top_before)
+        {
+            be_pop(s_vm, 1);
+        }
+        return;
+    }
+
+    ESP_LOGI(TAG, "Saved bytecode cache: %s", bec_virtual);
+}
+#endif
+
 int load_owned_source(BerrySourceBuffer &source, size_t length, const char *source_name)
 {
     // R5: Berry copies/parses the source during be_loadbuffer(); compile_and_release_source
@@ -756,6 +899,12 @@ esp_err_t execute_owned_source(BerrySourceBuffer source, size_t length, const ch
     int result = load_owned_source(source, length, source_name);
     if (result == 0)
     {
+#if BE_USE_BYTECODE_SAVER
+        if (berry_bytecode_cache_enabled() && source_name != nullptr && source_name[0] == '/')
+        {
+            berry_try_save_bytecode(source_name, source_name);
+        }
+#endif
         result = be_pcall(s_vm, 0);
     }
 
@@ -821,21 +970,14 @@ void push_args_list(int argc, char *const argv[])
     be_pop(s_vm, 1);
 }
 
-esp_err_t execute_main_entry(BerrySourceBuffer source, size_t length, const char *source_name, int argc,
-                             char *const argv[], int *exit_status)
+static esp_err_t execute_main_entry_loaded(const char *source_name, int argc, char *const argv[], int *exit_status)
 {
     if (exit_status != nullptr)
     {
         *exit_status = 1;
     }
-    const ScriptPathScope script_path(source_name);
-    (void)script_path;
 
-    esp_err_t err = execute_owned_source(std::move(source), length, source_name);
-    if (err != ESP_OK)
-    {
-        return err;
-    }
+    esp_err_t err = ESP_OK;
 
     be_getglobal(s_vm, ENTRY_GLOBAL);
     const int entry_index = be_absindex(s_vm, -1);
@@ -945,6 +1087,24 @@ esp_err_t execute_main_entry(BerrySourceBuffer source, size_t length, const char
 
     be_pop(s_vm, 4); // args, self, result(method slot), entry
     return err;
+}
+
+static esp_err_t execute_main_entry(BerrySourceBuffer source, size_t length, const char *source_name, int argc,
+                                    char *const argv[], int *exit_status)
+{
+    if (exit_status != nullptr)
+    {
+        *exit_status = 1;
+    }
+    const ScriptPathScope script_path(source_name);
+    (void)script_path;
+
+    const esp_err_t err = execute_owned_source(std::move(source), length, source_name);
+    if (err != ESP_OK)
+    {
+        return err;
+    }
+    return execute_main_entry_loaded(source_name, argc, argv, exit_status);
 }
 
 esp_err_t invoke_app_method(const char *method, bool with_dimensions)
@@ -2345,6 +2505,37 @@ extern "C" esp_err_t berry_runtime_run_file(const char *virtual_path, int argc, 
     {
         *exit_status = 1;
     }
+
+#if BE_USE_BYTECODE_LOADER
+    if (berry_bytecode_cache_enabled())
+    {
+        char bec_virtual[VFS_PATH_MAX];
+        if (berry_bytecode_cache_path(virtual_path, bec_virtual, sizeof(bec_virtual)) &&
+            berry_bytecode_cache_is_fresh_paths(virtual_path, bec_virtual))
+        {
+            const ScriptPathScope script_path(virtual_path);
+            (void)script_path;
+            const int load_result = berry_try_load_bytecode(bec_virtual, virtual_path);
+            if (load_result == 0)
+            {
+                ESP_LOGI(TAG, "Loaded bytecode cache: %s", bec_virtual);
+                log_lifecycle_checkpoint("2 Berry bytecode loaded");
+                const int pcall_result = be_pcall(s_vm, 0);
+                if (pcall_result != 0)
+                {
+                    const char *error = be_tostring(s_vm, -1);
+                    ESP_LOGE(TAG, "%s: %s", virtual_path, error != nullptr ? error : "unknown Berry error");
+                    be_pop(s_vm, 1);
+                    return ESP_FAIL;
+                }
+                be_pop(s_vm, 1);
+                return execute_main_entry_loaded(virtual_path, argc, argv, exit_status);
+            }
+            ESP_LOGW(TAG, "Bytecode cache rejected, falling back to source: %s", virtual_path);
+            /* fall through to source compile */
+        }
+    }
+#endif
 
     BerrySourceBuffer source(nullptr, &std::free);
     size_t length = 0; // NOLINT(misc-const-correctness) - written via read_virtual_file output parameter
