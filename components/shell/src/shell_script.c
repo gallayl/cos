@@ -33,6 +33,7 @@ esp_err_t shell_script_try_exec(int argc, char **argv, bool explicit_path, int *
     *ret = 1;
 
     char resolved[VFS_PATH_MAX];
+    resolved[0] = '\0';
     bool found = false;
     esp_err_t err = shell_script_resolve_command(argc, argv, explicit_path, resolved, sizeof(resolved), &found);
     if (err != ESP_OK)

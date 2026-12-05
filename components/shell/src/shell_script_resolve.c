@@ -197,6 +197,7 @@ static int cmd_which(int argc, char **argv)
     const char *token = argv[1];
     const bool explicit_path = shell_script_is_explicit_token(token);
     char resolved[VFS_PATH_MAX];
+    resolved[0] = '\0';
     bool found = false;
     esp_err_t err = resolve_script_token(token, explicit_path, resolved, sizeof(resolved), &found);
     if (err != ESP_OK)
