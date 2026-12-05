@@ -1,15 +1,16 @@
 # R19 — In-browser COS simulator (Berry WASM)
 
 - **ID:** r19-in-browser-cos-simulator
-- **Status:** ready (approved)
+- **Status:** needs-clarification (blocked; Stage 0 scaffold merged, build+smoke evidence pending)
 - **Created:** 2026-11-15
-- **Source/links:** [`plan/consolidated-improvement-plan.md`](../consolidated-improvement-plan.md) (R19, P3/M10, not started), [`history/2026-11-05-in-browser-cos-simulator.md`](../../history/2026-11-05-in-browser-cos-simulator.md)
+- **Updated:** 2026-12-05
+- **Source/links:** [`plan/consolidated-improvement-plan.md`](../consolidated-improvement-plan.md) (R19, P3/M10), [`history/2026-11-05-in-browser-cos-simulator.md`](../../history/2026-11-05-in-browser-cos-simulator.md), PR [#127](https://github.com/gallayl/cos/pull/127)
 - **Approval:** approved by user (2026-12-04, clarify-feature session) after Stage 0 specification; pre-approved for implementation/PR flow (merge remains human).
 
 ## Summary
 Staged effort (per history spec): pin Berry revision/config parity with firmware, build reproducible Berry WASM, run VM in a dedicated Worker with watchdog/termination/recovery, define a COS platform abstraction seam and canvas renderer, and integrate into the IDE with explicit capability labels. Simulator is application-level (not ESP32/FreeRTOS/peripheral emulation) and must not claim hardware validation.
 
-**This ready slice is Stage 0 only** (toolchain/parity spike). Later stages remain planned/backlog.
+**Stage 0 (toolchain/parity spike) scaffold was delivered/merged in PR #127** (`tools/berry-wasm/`, Make targets, Node smoke harness, report). Remaining Stage 0 acceptance requires executed build+smoke evidence on a machine with the pinned emsdk version installed/activated; that environment blocker is unresolved in this workspace. No later stage is specified as ready.
 
 ## Current context (reviewed)
 - Consolidated plan lists R19 as P3/not started; no Berry WASM runtime, simulator Worker, platform abstraction backend, renderer, or simulator UI found in repo.
@@ -76,8 +77,9 @@ Staged effort (per history spec): pin Berry revision/config parity with firmware
 - Artifact reproducibility depends on pinned tool versions and documented commands.
 - P3/XL overall effort remains staged; this slice proves only build/toolchain feasibility.
 
-## Open questions
-- None.
+## Open questions / blocker
+- **Environment blocker (evidence gap):** Stage 0 build+smoke acceptance cannot be completed in this workspace because emsdk 3.1.74 is not installed (`emcc` missing). A machine with emsdk 3.1.74 activated must run the documented build+smoke commands and record pass evidence in the report before Stage 0 can be moved to `done/`.
+- **Scope gate:** no later simulator stage is specified/approved as ready. Promote only a separately specified/approved slice.
 
 ## Progress / evidence
 - 2026-11-15: created (XL, staged; scoping/decisions required).
@@ -86,3 +88,4 @@ Staged effort (per history spec): pin Berry revision/config parity with firmware
 - 2026-12-04 (clarify-feature, user): confirmed deliverable shape (`tools/berry-wasm/`, gitignored `build/berry-wasm/`, Node smoke harness, no committed WASM/CI) and Emscripten pinning policy (exact version pinned in build config; chosen version recorded before merge). Drafted Stage 0 ready-slice spec; user explicitly approved moving to `plan/ready/`.
 - 2026-12-04: moved to `docs/plan/ready/r19-in-browser-cos-simulator.md` as approved ready slice (implementation not started). Consolidated plan updated.
 - 2026-12-05 (Stage 0 implementation attempt, branch `feat/r19-berry-wasm-stage0`, base `origin/main@ff01376`): added `tools/berry-wasm/` build script (`build.ps1`, pinned emsdk 3.1.74, pinned Berry rev + firmware conf/coc/patch parity), `wasm_shim.c`, Node smoke harness (`smoke.mjs`), README, Make targets (`berry-wasm`, `berry-wasm-smoke`), and report `docs/reports/2026-12-05-r19-stage0-berry-wasm-spike.md`. Validation: `make format-check` PASS; `make test` first run FAIL on known intermittent Windows flake `test_berry_http_logic` exit 0xc0000139 (18/18 direct rerun PASS, full ctest rerun 34/34 PASS). Build script run confirms clear missing-toolchain message (emcc/emsdk 3.1.74 not installed in env). **Blocker:** emsdk 3.1.74 not installed here, so `make berry-wasm` build and Node smoke could not be executed; acceptance evidence for build+smoke remains pending on a machine with emsdk 3.1.74 activated. No WASM binaries committed; no hardware validation claimed.
+- 2026-12-05 (PR [#127](https://github.com/gallayl/cos/pull/127) merged, `833f299`): Stage 0 scaffold delivered in `main`. Item remained in `ready/` but is not implementable now because required build+smoke evidence is blocked by missing emsdk 3.1.74 in this environment and no later stage is specified/approved. Moved to `docs/plan/needs-clarification/` as a doc-state reconciliation (no new feature scope).
