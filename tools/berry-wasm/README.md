@@ -7,7 +7,7 @@ This is a **toolchain/parity spike only**: no ESP32/FreeRTOS/peripheral emulatio
 
 - Berry revision: `65fce31732a9bdb91cb42cfc86e2b40f16c57514` (same as `components/berry_lang/CMakeLists.txt`)
 - Berry config parity input: `components/berry_lang/src/berry_conf.h` (firmware config; see report for deltas)
-- Emscripten/emsdk: exact version pinned in `build.ps1` (`EMSDK_VERSION` variable)
+- Emscripten/emsdk: exact version pinned in `build.ps1` (`$EmsdkVersion` variable)
 
 ## Build
 

@@ -30,8 +30,8 @@ Then rerun: powershell -NoProfile -ExecutionPolicy Bypass -File tools/berry-wasm
 }
 
 $emccVer = (& emcc --version | Select-Object -First 1)
-if ($emccVer -notmatch [regex]::Escape($EmsdkVersion)) {
-  Fail "Emscripten version mismatch. Expected $EmsdkVersion, got: $emccVer`nActivate emsdk $EmsdkVersion and rerun."
+if ($emccVer -notmatch "(?<!\d)$([regex]::Escape($EmsdkVersion))(?!\d)") {
+  Fail "Emscripten version mismatch. Expected exact $EmsdkVersion, got: $emccVer`nActivate emsdk $EmsdkVersion and rerun."
 }
 Write-Host "Using $emccVer"
 
