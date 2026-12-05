@@ -1,7 +1,7 @@
 ﻿# Shell script module responsibility split
 
 - **ID:** shell-script-responsibility-split
-- **Status:** ready (approved)
+- **Status:** done (PR #125 merged)
 - **Created:** 2026-12-03
 - **Source/links:** Code audit (2026-12-03, ponytail-audit) finding on `components/shell/src/shell_script.c`; candidate R25 slice (R25 is an idea/inventory, not a ready plan): [R25 refactoring and testability](../../ideas/2026-11-10-refactoring-and-testability.md). Related: [R20 pipes/redirection work](../consolidated-improvement-plan.md), `components/shell/src/shell_script.c`, `shell_script.h`, `shell.c`, `shell_input.c`, `shell_redirection.c`.
 - **Approval:** User (2026-12-04, clarify-feature conversation): explicitly approved as ready after specification; pre-approved for implementation/PR flow per global gates (merge remains human).

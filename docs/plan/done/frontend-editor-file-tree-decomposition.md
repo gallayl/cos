@@ -1,7 +1,7 @@
 # Frontend editor and file-tree decomposition
 
 - **ID:** frontend-editor-file-tree-decomposition
-- **Status:** done (implemented, PR/CI green; merge/human validation pending)
+- **Status:** done (PR #126 merged)
 - **Created:** 2026-12-03
 - **Updated:** 2026-12-04
 - **Source/links:** Code audit (2026-12-03, ponytail-audit) findings on `frontend/src/editor/editor-app.tsx` and `frontend/src/editor/file-tree-view.tsx`; R25 slice (R25 is an idea/inventory, not a ready plan): [R25 refactoring and testability](../../ideas/2026-11-10-refactoring-and-testability.md). Related: `frontend/src/editor/editor-app.tsx`, `frontend/src/editor/file-tree-view.tsx`, `frontend/src/editor/file-cache.ts`, `frontend/src/editor/file-tree.ts`.
@@ -70,3 +70,5 @@ The web IDE editor shell contains large UI components with multiple responsibili
   - PR: https://github.com/gallayl/cos/pull/126 (ready for review). CI run 47339989198: all required checks green (frontend lint/format/test/build passed; unrelated path-filtered jobs skipped by workflow as expected).
   - Manual browser smoke (open/save, rename/move/delete, compile/preview, diagnostics/notifications): not run (no device/browser session attached). PR comment posted requesting validation or explicit waiver: https://github.com/gallayl/cos/pull/126#issuecomment-7412336953.
   - Remaining human actions: review/approval, manual browser smoke validation/waiver, and merge (human).
+
+- 2026-12-05 (doc hygiene): PR #126 merged (main 06d4d64). Removed stale duplicate from ready queue.
