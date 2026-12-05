@@ -1,4 +1,4 @@
-.PHONY: build flash flash-data monitor clean fullclean erase-flash format format-check lint lint-db test integration-test integration-test-build integration-test-run menuconfig docs docs-check
+.PHONY: build flash flash-data monitor clean fullclean erase-flash format format-check lint lint-db test integration-test integration-test-build integration-test-run menuconfig docs docs-check berry-wasm berry-wasm-smoke
 
 # --- ESP-IDF environment setup (portable: Windows + Linux) ---
 
@@ -119,6 +119,12 @@ integration-test-run:
 	$(IDF_PYTHON) scripts/integration_test.py run $(INTEGRATION_TEST_RUN_ARGS)
 
 integration-test: integration-test-build integration-test-run
+
+berry-wasm:
+	powershell -NoProfile -ExecutionPolicy Bypass -File tools/berry-wasm/build.ps1
+
+berry-wasm-smoke:
+	node tools/berry-wasm/smoke.mjs build/berry-wasm/berry.js
 
 # Per-suite targets: `make integration-test-build-<suite>` / `integration-test-run-<suite>`
 # `<suite>` may be the project name (test_shell_fs) or short name (shell_fs).
