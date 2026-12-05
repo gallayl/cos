@@ -1,4 +1,4 @@
-﻿# COS Consolidated Improvement Plan
+# COS Consolidated Improvement Plan
 
 **Created:** 2026-11-08  
 **Status:** Living cross-cutting tracker (planned/remaining work + delivered evidence)  

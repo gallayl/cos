@@ -304,6 +304,17 @@ if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
 endif()
 add_test(NAME test_berry_source_buffer COMMAND test_berry_source_buffer)
 
+# --- Test: Berry bytecode cache path/freshness logic (R15) ---
+add_executable(test_berry_bytecode_cache test_berry_bytecode_cache.cpp)
+target_include_directories(test_berry_bytecode_cache PRIVATE
+    ${COMPONENT_DIR}/components/berry_lang/src
+)
+target_link_libraries(test_berry_bytecode_cache PRIVATE unity)
+if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+    target_link_options(test_berry_bytecode_cache PRIVATE -static-libgcc -static-libstdc++)
+endif()
+add_test(NAME test_berry_bytecode_cache COMMAND test_berry_bytecode_cache)
+
 # --- Test: text console commands ---
 add_executable(test_text_console_cmd
     test_text_console_cmd.c
