@@ -7,11 +7,13 @@
 #include <vector>
 
 using berry_http_logic::allow_header_for;
+using berry_http_logic::canonical_http_methods;
 using berry_http_logic::is_body_too_large;
 using berry_http_logic::is_core_port_conflict;
 using berry_http_logic::is_header_bytes_exceeded;
 using berry_http_logic::is_header_count_exceeded;
 using berry_http_logic::is_listen_heap_insufficient;
+using berry_http_logic::is_middleware_kind;
 using berry_http_logic::is_route_limit_exceeded;
 using berry_http_logic::is_url_too_long;
 using berry_http_logic::is_valid_port;
@@ -20,6 +22,7 @@ using berry_http_logic::match_use_prefix;
 using berry_http_logic::parse_path_query;
 using berry_http_logic::parse_query_map;
 using berry_http_logic::reason_phrase;
+using berry_http_logic::route_matches_method;
 using berry_http_logic::split_segments;
 using berry_http_logic::to_lower;
 using berry_http_logic::url_decode;
@@ -208,6 +211,26 @@ static void test_r24_contract_constants(void)
     TEST_ASSERT_EQUAL_UINT32(32768, static_cast<unsigned>(berry_http_logic::R24_LISTEN_MIN_LARGEST_8BIT));
 }
 
+static void test_route_kind_method_matching(void)
+{
+    TEST_ASSERT_TRUE(route_matches_method("ALL", "GET"));
+    TEST_ASSERT_TRUE(route_matches_method("ALL", "POST"));
+    TEST_ASSERT_TRUE(route_matches_method("ALL", "OPTIONS"));
+    TEST_ASSERT_TRUE(route_matches_method("GET", "GET"));
+    TEST_ASSERT_FALSE(route_matches_method("GET", "POST"));
+    TEST_ASSERT_FALSE(route_matches_method("USE", "GET"));
+
+    TEST_ASSERT_TRUE(is_middleware_kind("USE"));
+    TEST_ASSERT_FALSE(is_middleware_kind("ALL"));
+    TEST_ASSERT_FALSE(is_middleware_kind("GET"));
+
+    const auto &methods = canonical_http_methods();
+    TEST_ASSERT_EQUAL_UINT32(7, static_cast<unsigned>(methods.size()));
+    TEST_ASSERT_EQUAL_STRING("GET", methods[0].c_str());
+    TEST_ASSERT_EQUAL_STRING("HEAD", methods[1].c_str());
+    TEST_ASSERT_EQUAL_STRING("OPTIONS", methods[6].c_str());
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -229,5 +252,6 @@ int main(void)
     RUN_TEST(test_request_limit_predicates_match_contract);
     RUN_TEST(test_listen_heap_preflight_predicate);
     RUN_TEST(test_r24_contract_constants);
+    RUN_TEST(test_route_kind_method_matching);
     return UNITY_END();
 }
