@@ -968,21 +968,14 @@ void push_args_list(int argc, char *const argv[])
     be_pop(s_vm, 1);
 }
 
-esp_err_t execute_main_entry(BerrySourceBuffer source, size_t length, const char *source_name, int argc,
-                             char *const argv[], int *exit_status)
+static esp_err_t execute_main_entry_loaded(const char *source_name, int argc, char *const argv[], int *exit_status)
 {
     if (exit_status != nullptr)
     {
         *exit_status = 1;
     }
-    const ScriptPathScope script_path(source_name);
-    (void)script_path;
 
-    esp_err_t err = execute_owned_source(std::move(source), length, source_name);
-    if (err != ESP_OK)
-    {
-        return err;
-    }
+    esp_err_t err = ESP_OK;
 
     be_getglobal(s_vm, ENTRY_GLOBAL);
     const int entry_index = be_absindex(s_vm, -1);
