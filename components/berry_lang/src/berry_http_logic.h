@@ -212,13 +212,28 @@ inline bool match_use_prefix(const std::string &pattern, const std::string &path
     return true;
 }
 
+inline const std::vector<std::string> &canonical_http_methods()
+{
+    static const std::vector<std::string> methods = {"GET", "HEAD", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"};
+    return methods;
+}
+
+inline bool is_middleware_kind(const std::string &kind)
+{
+    return kind == "USE";
+}
+
+inline bool route_matches_method(const std::string &kind, const std::string &method)
+{
+    return kind == "ALL" || kind == method;
+}
+
 inline std::string allow_header_for(const std::vector<std::string> &methods)
 {
-    static const char *order[] = {"GET", "HEAD", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"};
     std::string out;
-    for (const char *m : order)
+    for (const auto &m : canonical_http_methods())
     {
-        if (std::find(methods.begin(), methods.end(), std::string(m)) != methods.end())
+        if (std::find(methods.begin(), methods.end(), m) != methods.end())
         {
             if (!out.empty())
                 out += ", ";

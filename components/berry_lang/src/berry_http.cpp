@@ -335,17 +335,16 @@ int build_chain(HttpUserServer *s, const std::string &method, const std::string 
     for (const auto &r : s->routes)
     {
         std::map<std::string, std::string> p;
-        if (r.kind == "USE")
+        if (berry_http_logic::is_middleware_kind(r.kind))
             continue;
         if (!match_route_pattern(r.path, path, p))
             continue;
         endpoint_path_matched = true;
         if (r.kind == "ALL")
         {
-            static const char *all_methods[] = {"GET", "POST", "PUT", "DELETE", "PATCH", "HEAD", "OPTIONS"};
-            for (const char *m : all_methods)
+            for (const auto &m : berry_http_logic::canonical_http_methods())
             {
-                if (std::find(allowed.begin(), allowed.end(), std::string(m)) == allowed.end())
+                if (std::find(allowed.begin(), allowed.end(), m) == allowed.end())
                     allowed.push_back(m);
             }
         }
@@ -354,7 +353,7 @@ int build_chain(HttpUserServer *s, const std::string &method, const std::string 
             allowed.push_back(r.kind);
         }
 
-        if (!handler_added && (r.kind == "ALL" || r.kind == method))
+        if (!handler_added && berry_http_logic::route_matches_method(r.kind, method))
         {
             endpoint_params = p;
             handler_added = true;
@@ -364,7 +363,7 @@ int build_chain(HttpUserServer *s, const std::string &method, const std::string 
     // collect applicable USE middleware in registration order (prefix match)
     for (const auto &r : s->routes)
     {
-        if (r.kind != "USE")
+        if (!berry_http_logic::is_middleware_kind(r.kind))
             continue;
         if (!match_use_prefix(r.path, path))
             continue;
@@ -379,12 +378,12 @@ int build_chain(HttpUserServer *s, const std::string &method, const std::string 
     {
         for (const auto &r : s->routes)
         {
-            if (r.kind == "USE")
+            if (berry_http_logic::is_middleware_kind(r.kind))
                 continue;
             std::map<std::string, std::string> p;
             if (!match_route_pattern(r.path, path, p))
                 continue;
-            if (r.kind == "ALL" || r.kind == method)
+            if (berry_http_logic::route_matches_method(r.kind, method))
             {
                 s->matched_chain.push_back(r);
                 endpoint_params = p;
