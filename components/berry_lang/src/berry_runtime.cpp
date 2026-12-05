@@ -717,6 +717,7 @@ namespace
 namespace
 {
 
+#if BE_USE_BYTECODE_SAVER || BE_USE_BYTECODE_LOADER
 static bool berry_bytecode_cache_enabled(void)
 {
 #ifdef CONFIG_COS_BERRY_BYTECODE_CACHE
@@ -763,6 +764,7 @@ static bool berry_bytecode_cache_is_fresh_paths(const char *source_virtual, cons
     const bool bec_ok = berry_stat_mtime_real(bec_real, &bec_mtime);
     return berry_bytecode_cache_is_fresh(source_mtime, source_ok, bec_mtime, bec_ok);
 }
+#endif
 
 #if BE_USE_BYTECODE_LOADER
 static int berry_bytecode_load_native(bvm *vm)
