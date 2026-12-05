@@ -1,7 +1,7 @@
 # R15 — Optional `.bec` bytecode pipeline/loader (experimental)
 
 - **ID:** r15-bytecode-pipeline-loader
-- **Status:** ready (approved)
+- **Status:** done (PR opened, CI green; hardware benchmark pending / merge human)
 - **Created:** 2026-12-04
 - **Approved:** 2026-12-04 (user, clarify-feature same-pass approval; pre-approved for implementation/PR flow; merge remains human)
 - **Source/links:**
