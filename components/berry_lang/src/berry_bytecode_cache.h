@@ -42,7 +42,8 @@ extern "C"
                 return false;
             }
             memcpy(out, source_path, base_len);
-            memcpy(out + base_len, bec, bec_len + 1);
+            memcpy(out + base_len, bec, bec_len);
+            out[base_len + bec_len] = '\0';
             return true;
         }
 
