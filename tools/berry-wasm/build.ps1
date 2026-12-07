@@ -74,7 +74,12 @@ $src = @(Get-ChildItem (Join-Path $BerrySrc 'src\*.c') | ForEach-Object { $_.Ful
 $src += (Join-Path $BerrySrc 'default\be_modtab.c')
 $src += (Join-Path $BerrySrc 'default\be_port.c')
 $src += $Shim
-$includes = @('-I' + (Join-Path $BerrySrc 'src'), '-I' + (Join-Path $BerrySrc 'default'), '-I' + $GenDir, '-I' + (Join-Path $RepoRoot 'components\berry_lang\src'))
+$includes = @(
+  ('-I' + (Join-Path $BerrySrc 'src')),
+  ('-I' + (Join-Path $BerrySrc 'default')),
+  ('-I' + $GenDir),
+  ('-I' + (Join-Path $RepoRoot 'components\berry_lang\src'))
+)
 
 $outJs = Join-Path $BuildDir 'berry.js'
 $args = @(

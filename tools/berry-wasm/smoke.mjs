@@ -23,7 +23,7 @@ const code = [
   'def add(a,b) return a+b end',
   'var x = add(20, 22)',
   'print("SMOKE_RESULT=" .. str(x))',
-  'if x != 42 raise("assert", "bad result") end',
+  'assert(x == 42, "bad result")',
 ].join('\n')
 
 const rc = berry.ccall('berry_eval', 'number', ['string'], [code])
