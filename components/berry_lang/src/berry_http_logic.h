@@ -228,6 +228,11 @@ inline bool route_matches_method(const std::string &kind, const std::string &met
     return kind == "ALL" || kind == method;
 }
 
+inline bool method_may_have_body(const std::string &method)
+{
+    return method == "POST" || method == "PUT" || method == "PATCH" || method == "DELETE";
+}
+
 inline std::string allow_header_for(const std::vector<std::string> &methods)
 {
     std::string out;

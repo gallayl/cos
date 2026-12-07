@@ -8,6 +8,7 @@
 
 using berry_http_logic::allow_header_for;
 using berry_http_logic::canonical_http_methods;
+using berry_http_logic::method_may_have_body;
 using berry_http_logic::is_body_too_large;
 using berry_http_logic::is_core_port_conflict;
 using berry_http_logic::is_header_bytes_exceeded;
@@ -231,6 +232,17 @@ static void test_route_kind_method_matching(void)
     TEST_ASSERT_EQUAL_STRING("OPTIONS", methods[6].c_str());
 }
 
+static void test_method_may_have_body_contract(void)
+{
+    TEST_ASSERT_TRUE(method_may_have_body("POST"));
+    TEST_ASSERT_TRUE(method_may_have_body("PUT"));
+    TEST_ASSERT_TRUE(method_may_have_body("PATCH"));
+    TEST_ASSERT_TRUE(method_may_have_body("DELETE"));
+    TEST_ASSERT_FALSE(method_may_have_body("GET"));
+    TEST_ASSERT_FALSE(method_may_have_body("HEAD"));
+    TEST_ASSERT_FALSE(method_may_have_body("OPTIONS"));
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -253,5 +265,6 @@ int main(void)
     RUN_TEST(test_listen_heap_preflight_predicate);
     RUN_TEST(test_r24_contract_constants);
     RUN_TEST(test_route_kind_method_matching);
+    RUN_TEST(test_method_may_have_body_contract);
     return UNITY_END();
 }
