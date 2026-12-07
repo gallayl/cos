@@ -771,7 +771,7 @@ esp_err_t generic_handler(httpd_req_t *req)
     bool too_large_body = false, recv_err = false;
     std::string body;
     // read body for methods that may carry it; drain oversized bodies best-effort to keep connection usable
-    if (method == "POST" || method == "PUT" || method == "PATCH" || method == "DELETE")
+    if (berry_http_logic::method_may_have_body(method))
     {
         if (!read_body(req, body, too_large_body, recv_err))
         {
