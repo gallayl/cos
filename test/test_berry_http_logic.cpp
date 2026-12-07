@@ -260,6 +260,35 @@ static void test_method_may_have_body_contract(void)
     TEST_ASSERT_FALSE(method_may_have_body("OPTIONS"));
 }
 
+static void test_parse_query_map_value_may_contain_equals(void)
+{
+    std::map<std::string, std::string> out;
+    parse_query_map("token=abc=def==&plain=ok", out);
+    TEST_ASSERT_EQUAL_UINT32(2, static_cast<unsigned>(out.size()));
+    TEST_ASSERT_EQUAL_STRING("abc=def==", out["token"].c_str());
+    TEST_ASSERT_EQUAL_STRING("ok", out["plain"].c_str());
+}
+
+static void test_match_route_pattern_root_and_no_params(void)
+{
+    std::map<std::string, std::string> params;
+    TEST_ASSERT_TRUE(match_route_pattern("/", "/", params));
+    TEST_ASSERT_EQUAL_UINT32(0, static_cast<unsigned>(params.size()));
+    TEST_ASSERT_TRUE(match_route_pattern("/health", "/health", params));
+    TEST_ASSERT_EQUAL_UINT32(0, static_cast<unsigned>(params.size()));
+}
+
+static void test_split_and_prefix_edge_cases(void)
+{
+    auto root = split_segments("/");
+    TEST_ASSERT_EQUAL_UINT32(0, static_cast<unsigned>(root.size()));
+    auto empty = split_segments("");
+    TEST_ASSERT_EQUAL_UINT32(0, static_cast<unsigned>(empty.size()));
+
+    TEST_ASSERT_TRUE(match_use_prefix("", "/anything"));
+    TEST_ASSERT_TRUE(match_use_prefix("/", "/"));
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -284,5 +313,8 @@ int main(void)
     RUN_TEST(test_r24_contract_constants);
     RUN_TEST(test_route_kind_method_matching);
     RUN_TEST(test_method_may_have_body_contract);
+    RUN_TEST(test_parse_query_map_value_may_contain_equals);
+    RUN_TEST(test_match_route_pattern_root_and_no_params);
+    RUN_TEST(test_split_and_prefix_edge_cases);
     return UNITY_END();
 }
