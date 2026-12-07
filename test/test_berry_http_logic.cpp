@@ -99,6 +99,16 @@ static void test_allow_header_for_uses_canonical_order(void)
     TEST_ASSERT_EQUAL_STRING("GET, POST, DELETE, OPTIONS", allow_header_for(methods).c_str());
 }
 
+static void test_allow_header_for_edge_cases(void)
+{
+    std::vector<std::string> empty;
+    TEST_ASSERT_EQUAL_STRING("", allow_header_for(empty).c_str());
+
+    // Unknown kinds are ignored; duplicates do not repeat.
+    std::vector<std::string> mixed = {"GET", "FOO", "GET", "ALL", "HEAD"};
+    TEST_ASSERT_EQUAL_STRING("GET, HEAD", allow_header_for(mixed).c_str());
+}
+
 static void test_split_and_lower_helpers(void)
 {
     auto segs = split_segments("/a//b/c/");
@@ -112,9 +122,16 @@ static void test_split_and_lower_helpers(void)
 static void test_reason_phrase_known_and_default(void)
 {
     TEST_ASSERT_EQUAL_STRING("OK", reason_phrase(200));
+    TEST_ASSERT_EQUAL_STRING("Created", reason_phrase(201));
+    TEST_ASSERT_EQUAL_STRING("No Content", reason_phrase(204));
+    TEST_ASSERT_EQUAL_STRING("Bad Request", reason_phrase(400));
     TEST_ASSERT_EQUAL_STRING("Not Found", reason_phrase(404));
+    TEST_ASSERT_EQUAL_STRING("Method Not Allowed", reason_phrase(405));
     TEST_ASSERT_EQUAL_STRING("Payload Too Large", reason_phrase(413));
     TEST_ASSERT_EQUAL_STRING("URI Too Long", reason_phrase(414));
+    TEST_ASSERT_EQUAL_STRING("Request Header Fields Too Large", reason_phrase(431));
+    TEST_ASSERT_EQUAL_STRING("Internal Server Error", reason_phrase(500));
+    TEST_ASSERT_EQUAL_STRING("Service Unavailable", reason_phrase(503));
     TEST_ASSERT_EQUAL_STRING("Gateway Timeout", reason_phrase(504));
     TEST_ASSERT_EQUAL_STRING("Status", reason_phrase(418));
 }
@@ -254,6 +271,7 @@ int main(void)
     RUN_TEST(test_match_route_pattern_rejects_segment_mismatch);
     RUN_TEST(test_match_use_prefix_matches_root_and_param_prefix);
     RUN_TEST(test_allow_header_for_uses_canonical_order);
+    RUN_TEST(test_allow_header_for_edge_cases);
     RUN_TEST(test_split_and_lower_helpers);
     RUN_TEST(test_reason_phrase_known_and_default);
     RUN_TEST(test_parse_path_query_rejects_null);
