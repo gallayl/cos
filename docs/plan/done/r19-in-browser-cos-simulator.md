@@ -1,7 +1,7 @@
 # R19 — In-browser COS simulator (Berry WASM)
 
 - **ID:** r19-in-browser-cos-simulator
-- **Status:** ready (Stage 0 evidence complete on 2026-12-07; pending PR/merge)
+- **Status:** done (Stage 0 evidence complete on 2026-12-07; PR #132 open, CI green; pending human review/merge)
 - **Created:** 2026-11-15
 - **Updated:** 2026-12-07
 - **Source/links:** [`plan/consolidated-improvement-plan.md`](../consolidated-improvement-plan.md) (R19, P3/M10), [`history/2026-11-05-in-browser-cos-simulator.md`](../../history/2026-11-05-in-browser-cos-simulator.md), PR [#127](https://github.com/gallayl/cos/pull/127)
