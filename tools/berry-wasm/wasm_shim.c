@@ -3,6 +3,7 @@
 #include "be_exec.h"
 
 #include <emscripten/emscripten.h>
+#include <string.h>
 
 /*
  * Minimal Stage 0 entrypoint for the Berry WASM parity spike.
@@ -21,12 +22,7 @@ int berry_eval(const char *code)
     if (r == BE_OK) {
         r = be_pcall(vm, 0);
     }
-    if (r != BE_OK) {
-        /* Print exception/compile error to stdout via Berry's normal output hook. */
-        if (be_top(vm) > 0) {
-            be_dumpstack(vm);
-        }
-    }
+    /* shortcut: on error we return the code only; detailed exception dump omitted (be_dumpstack not declared in this pinned Berry). */
     be_vm_delete(vm);
     return r;
 }

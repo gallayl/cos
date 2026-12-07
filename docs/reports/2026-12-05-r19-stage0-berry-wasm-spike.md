@@ -37,6 +37,24 @@
 | `powershell -NoProfile -ExecutionPolicy Bypass -File tools/berry-wasm/build.ps1` | FAIL (expected in this env): clear missing-toolchain message; requires emsdk `3.1.74` (`emcc` not found). Exit 1. |
 | `node tools/berry-wasm/smoke.mjs build/berry-wasm/berry.js` | NOT RUN (build artifact not produced; emsdk missing) |
 
+## Evidence update (2026-12-07, this workspace)
+
+- Branch: `docs/r19-stage0-emsdk-evidence` (from `origin/main@568292e`)
+- Emsdk location: `E:\dev\emsdk` (installed; `3.1.74` present). Activated with `emsdk activate 3.1.74` + `emsdk_env.bat`.
+- emcc: `emcc (Emscripten gcc/clang-like replacement + linker emulating GNU ld) 3.1.74 (1092ec30a3fb1d46b1782ff1b4db5094d3d06ae5)`
+- Node: `v24.10.0`
+
+| Command (run in emsdk 3.1.74 activated shell) | Outcome |
+|---|---|
+| `powershell -NoProfile -ExecutionPolicy Bypass -File tools/berry-wasm/build.ps1` | PASS (after fixes below). Built `build/berry-wasm/berry.js` + `build/berry-wasm/berry.wasm` (gitignored). |
+| `node tools/berry-wasm/smoke.mjs build/berry-wasm/berry.js` | PASS. Output: `SMOKE_RESULT=42` / `PASS: berry_eval returned 0` (exit 0). |
+| `make format-check` | PASS (exit 0). |
+
+Fixes required to complete evidence (scoped to Stage 0 spike):
+- `tools/berry-wasm/build.ps1`: wrapped `-I...` include args in explicit parens so PowerShell 5.1 preserves them as separate array elements (PS5.1 collapsed the original form into one string, breaking clang include resolution).
+- `tools/berry-wasm/wasm_shim.c`: added `#include <string.h>`; removed undeclared `be_dumpstack` error-path call (not declared in pinned Berry; error path not exercised by smoke).
+- `tools/berry-wasm/smoke.mjs`: replaced `if x != 42 raise("assert", "bad result") end` (Berry statement-form parsing caused exception) with `assert(x == 42, "bad result")` to keep the same check in valid Berry syntax.
+
 ## Build script missing-toolchain message (evidence)
 
 ```
@@ -59,7 +77,7 @@ Then rerun: powershell -NoProfile -ExecutionPolicy Bypass -File tools/berry-wasm
 
 ## Known limitations / blockers
 
-- Emscripten/emsdk 3.1.74 not installed in this environment: build+smoke not executed here. Install/activate emsdk 3.1.74 then run `make berry-wasm` and `make berry-wasm-smoke` (or the commands in README) to complete acceptance evidence.
+- Resolved (2026-12-07): build+smoke executed on this machine with emsdk 3.1.74 activated (see evidence update). Three small Stage 0 scaffold fixes were required (build.ps1 PS5.1 arg array, shim include/undeclared symbol, smoke Berry syntax); recorded above.
 - Smoke harness is a minimal Node/ESM loader for the Emscripten modularized output; it validates VM init + trivial Berry eval only (uses `ccall` for string marshalling).
 - No COS module/platform parity, no browser Worker/UI integration, no hardware validation (by design for Stage 0).
 - `test_berry_http_logic` intermittent Windows `0xc0000139` flake observed on full `make test`; direct exe and full ctest rerun passed.
